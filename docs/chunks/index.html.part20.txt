@@ -1,4 +1,23 @@
-[index.html lines 6383-6663; generated piece, edit index.html itself]
+[index.html lines 6403-6656; generated piece, edit index.html itself]
+    function careCalc() {
+        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+        const c = parseFloat(document.getElementById('careCost').value) || 0, cr = careCredit(c, window._careInc || 0, window._careCouple);
+        document.getElementById('careOut').textContent = c > 0 ? (fr ? 'Crédit estimé : environ ' : 'Estimated credit: about ') + '$' + Math.round(cr).toLocaleString('en-CA') + (fr ? ' par année, remboursé même si vous ne payez pas d’impôt.' : ' a year, paid even if you owe no tax.') : '';
+    }
+    function planSummaryHtml(rows, p, PA, OA, shortAge) {
+        const ACCS = [['rrsp', 'RRSP / RRIF', 'rrspDraw'], ['rlif', 'Unlocked RRSP / RRIF', 'rlifUnlockedDraw'], ['lira', 'Locked-in (federal pension + LIRA)', 'liraDraw'], ['nonReg', 'Non-registered savings', 'nonRegDraw'], ['ftq', 'FTQ fund', 'ftqDraw'], ['tfsa', 'TFSA', 'tfsaDraw']];
+        const has = v => Math.round(v || 0) !== 0;
+        const list = rows.filter(r => r.age <= p.lifeExpectancy && (!shortAge || r.age < shortAge));
+        if (!list.length) return '';
+        let h = '<div class="plan-sum"><h3>Your plan in a few lines</h3>' + withdrawChartSvg(list, ACCS, PA, OA, 'CPP');
+        const tfsaUsed = list.find(r => has(r.tfsaDraw));
+        if (tfsaUsed) h += '<p class="ps-note">Your TFSA is used from age ' + tfsaUsed.age + '.</p>';
+        else if (has(list[0].simTfsa)) h += '<p class="ps-note">Your TFSA is not used: it keeps growing tax-free and is left to your family.</p>';
+        h += hsCardNote(list.find(r => r.homeSaleNet > 0), true);
+        h += '<p class="ps-note">CPP starts at age ' + PA + ' and OAS at age ' + OA + '.</p>';
+        if (Math.min(PA, OA) > p.targetAge) h += '<p class="ps-note">Your withdrawals drop then, because these pensions pay part of your spending.</p>';
+        return h + '</div>';
+    }
 
     // ---- Optional sale of the family home during retirement (Step 1 question homeSaleDecl, Step 2 card homeSaleCard) ----
     // Saved as homeSaleMode (no / downsize / rent), homeSaleAge, homeSalePrice, homeSaleCostPct, homeSaleOwing, homeSaleNewPrice, homeSaleBuyPct,
@@ -118,7 +137,8 @@
             retCalendarHtml(p, cppAge, oasAge) +
             incomeMixHtml(rows, p) +
             askAiHtml(rows, p, cppAge, oasAge, { mc: mc, shortAge: short ? shortfall.age : 0, estate: estate, endBal: endBal, dollars: dollars }) +
-            estateCardHtml(te, estate, dollars);
+            estateCardHtml(te, estate, dollars) +
+            careCardHtml(rows, p);
 
         const cards = document.getElementById('yearCards');
         if (cards) cards.innerHTML = yearCardsHtml(rows, p, annualTarget);
@@ -232,51 +252,4 @@
         else { HH.me = raw; me = raw; }
         me.hhSpouse = hhStrip(HH.spouse); me.hhSplit = HH.split; me.hhPis = HH.pis; me.hhRoll = HH.roll; me.hhSurvPct = HH.survPct; me.hhNames = { me: HH.names.me, sp: HH.names.sp };
         return me;
-    }
-    function populateForm(p) {
-        HH.who = 'me'; HH.me = p; HH.split = (p && p.hhSplit) || ''; HH.pis = (p && p.hhPis === 'off') ? 'off' : 'on'; HH.pisInfo = null; HH.roll = (p && p.hhRoll === 'off') ? 'off' : 'on'; HH.survPct = (p && p.hhSurvPct) || 75; HH.rollInfo = null; HH.view = 'house'; HH.plans = null; HH.legacy = '';
-        HH.names = { me: String((p && p.hhNames && p.hhNames.me) || ''), sp: String((p && p.hhNames && p.hhNames.sp) || '') };
-        if (p && p.calcMode === 'couple') {
-            if (p.hhSpouse) { HH.spouse = Object.assign(hhBlank(p), p.hhSpouse, { calcMode: 'couple' }); HH.visited = true; }
-            else { HH.spouse = hhFromLegacy(p); HH.visited = true; }
-        } else { HH.spouse = null; HH.visited = false; }
-        populateFormRaw(p);
-        const a = document.getElementById('hhNameMe'), b = document.getElementById('hhNameSp');
-        if (a) a.value = HH.names.me; if (b) b.value = HH.names.sp;
-        hhUi();
-    }
-    function hhOnMode() {
-        if (hhIsCouple()) { hhEnsureSpouse(); } else { HH.spouse = null; HH.who = 'me'; HH.visited = false; HH.plans = null; }
-        hhUi();
-    }
-    function hhNameInput() {
-        HH.names.me = (document.getElementById('hhNameMe').value || '').slice(0, 30); HH.names.sp = (document.getElementById('hhNameSp').value || '').slice(0, 30);
-        hhUi();
-    }
-    function hhUi() {
-        const couple = hhIsCouple(), bar = document.getElementById('hhBar'); if (!bar) return;
-        const stepEl = document.querySelector('.question-step.active'), sn = stepEl ? parseInt(stepEl.getAttribute('data-step'), 10) : 1;
-        const sp = couple && HH.who === 'spouse';
-        bar.hidden = !(couple && sn <= 3);
-        document.getElementById('hhBtnMe').textContent = hhLabel('me'); document.getElementById('hhBtnSp').textContent = hhLabel('sp');
-        document.getElementById('hhBtnMe').classList.toggle('active', !sp); document.getElementById('hhBtnSp').classList.toggle('active', sp);
-        document.getElementById('hhNote1').textContent = sp
-            ? 'Spending, inflation and returns are household settings: enter them once, in your own form. They are shown greyed out here.'
-            : 'Your spouse\'s details are entered separately: tap the other name above when you are done with yours.';
-        document.getElementById('hhNote2').textContent = HH.legacy ? 'Your spouse\'s form was built from your earlier joint entries. Please review it.' : '';
-        document.getElementById('hhNote3').textContent = HH.legacy === 'pension' ? 'An employer pension for your spouse was not carried over: enter it in their form.' : '';
-        const nr = document.getElementById('hhNamesRow'); if (nr) nr.hidden = !couple;
-        {
-            const la = document.getElementById('livesAlone'), evShow = couple || (!!la && la.value === 'no');
-            document.querySelectorAll('.hh-evpct').forEach(d => { d.hidden = !evShow; });
-            document.querySelectorAll('.hh-evopt').forEach(d => { d.hidden = !couple; });
-            const ol = couple ? (sp ? hhLabel('me') : hhLabel('sp')) : 'Spouse / others';
-            document.querySelectorAll('label.hh-evo').forEach(l => { l.textContent = ol + ' (%)'; });
-        }
-        ['hhTabsMe', 'hhTabsSp'].forEach((id, i) => { const b = document.getElementById(id); if (b) b.textContent = hhLabel(i ? 'sp' : 'me'); });
-        HH_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.disabled = sp; });
-        if (!sp && typeof expSync === 'function') expSync();
-        const lr = document.getElementById('expLinkRow'); if (lr && sp) lr.style.display = 'none';
-        { const sr = document.getElementById('expSpRow'); if (sr) sr.hidden = !sp; }
-        const lb = document.querySelector('#expLockBox .exp-lock-b'); if (lb) lb.style.display = sp ? 'none' : '';
     }
