@@ -23,5 +23,5 @@ jobs:
             git add docs/guide/img
             git commit -m "Retake guide screenshots"
             git pull --rebase -q || true
-            git push
+            for i in 1 2 3 4 5; do git push && break; if [ "$i" = 5 ]; then exit 1; fi; sleep $((i*5)); git pull --rebase origin main || exit 1; done   # retry: other bot jobs may push at the same moment
           fi
