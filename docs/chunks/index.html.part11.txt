@@ -1,4 +1,4 @@
-[index.html lines 3638-4039; generated piece, edit index.html itself]
+[index.html lines 3652-4053; generated piece, edit index.html itself]
 
     // After a calculation the results on screen are new, so refresh the ones stored with the profile.
     function syncSavedResults() {

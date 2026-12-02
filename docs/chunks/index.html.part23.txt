@@ -1,4 +1,133 @@
-[index.html lines 7412-7728; generated piece, edit index.html itself]
+[index.html lines 7332-7670; generated piece, edit index.html itself]
+    function aiCurrent(f) {
+        const el = document.getElementById(f.key);
+        if (!el) return null;
+        if (f.type === 'bool') return el.checked;
+        if (f.type === 'enum') return el.value;
+        const n = parseFloat(el.value);
+        return isNaN(n) ? null : n;
+    }
+    function extractJsonObject(raw) {
+        const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+        if (a < 0 || b <= a) return null;
+        return raw.slice(a, b + 1);
+    }
+    function validateAiImport(obj) {
+        const errors = [], values = {}, ignored = [];
+        if (!obj || typeof obj !== 'object') return { errors: ['that is not a profile'] };
+        if (obj.format !== AI_FORMAT) return { errors: ['it is missing "format": "' + AI_FORMAT + '" — ask the AI to follow the format exactly'] };
+        if (obj.version !== 1) errors.push('unsupported version ' + obj.version);
+        const pr = obj.profile;
+        if (!pr || typeof pr !== 'object') return { errors: ['there is no "profile" section'] };
+        Object.keys(pr).forEach(k => { if (!AI_FIELDS.some(f => f.key === k)) ignored.push(k); });
+        AI_FIELDS.forEach(f => {
+            let v = pr[f.key];
+            if (v === undefined || v === null || v === '') return;
+            if (f.type === 'bool') {
+                if (typeof v !== 'boolean') { errors.push(f.key + ' must be true or false'); return; }
+            } else if (f.type === 'enum') {
+                if (typeof v !== 'string' || f.values.indexOf(v) < 0) { errors.push(f.key + ' must be one of ' + f.values.join(', ')); return; }
+            } else {
+                if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) v = Number(v);
+                if (typeof v !== 'number' || !isFinite(v)) { errors.push(f.key + ' must be a number'); return; }
+                if (f.int) v = Math.round(v);
+                if (v < f.min || v > f.max) { errors.push(f.key + ' must be between ' + f.min + ' and ' + f.max); return; }
+            }
+            values[f.key] = v;
+        });
+        return { errors, values, ignored };
+    }
+    function loadAiFile(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () { document.getElementById('aiImportJson').value = String(reader.result || ''); previewAiImport(); };
+        reader.readAsText(file);
+        input.value = '';
+    }
+    function previewAiImport() {
+        const box = document.getElementById('aiImportPreview'), btn = document.getElementById('aiApplyBtn');
+        pendingAiImport = null; btn.hidden = true;
+        const raw = document.getElementById('aiImportJson').value.trim();
+        if (!raw) { box.innerHTML = '<div class="ai-msg bad">Paste the AI\'s answer first.</div>'; return; }
+        const txt = extractJsonObject(raw);
+        let obj = null;
+        try { obj = txt ? JSON.parse(txt) : null; } catch (e) { obj = null; }
+        if (!obj) { box.innerHTML = '<div class="ai-msg bad">I couldn\'t read that as JSON. Copy the whole code block the AI gave you, from the { to the }.</div>'; return; }
+        const check = validateAiImport(obj);
+        if (check.errors.length) { box.innerHTML = '<div class="ai-msg bad">Nothing was imported: ' + escHtml(check.errors.join('; ')) + '.</div>'; return; }
+        const keys = Object.keys(check.values);
+        if (!keys.length) { box.innerHTML = '<div class="ai-msg bad">The answer had no usable fields.</div>'; return; }
+        let h = '<div class="ai-msg">Tick what you want to apply. Your current value is shown for comparison.</div><div class="ai-table">';
+        AI_FIELDS.forEach(f => {
+            if (!(f.key in check.values)) return;
+            const cur = aiCurrent(f), inc = check.values[f.key];
+            h += '<label class="ai-row"><input type="checkbox" class="aiTick" data-key="' + f.key + '" checked><span class="ai-lbl">' + escHtml((window.QCRP_I18N && QCRP_I18N.lang === 'fr' && QCRP_I18N.aiFr[f.key]) ? QCRP_I18N.aiFr[f.key][0] : f.label) +
+                '</span><span class="ai-now">' + escHtml(aiFmt(f, cur)) + '</span><span class="ai-arrow">→</span><strong class="ai-new">' + escHtml(aiFmt(f, inc)) + '</strong></label>';
+        });
+        h += '</div>';
+        if (typeof obj.notes === 'string' && obj.notes.trim()) h += '<div class="ai-msg note">AI\'s notes: ' + escHtml(obj.notes.slice(0, 400)) + '</div>';
+        if (check.ignored.length) h += '<div class="ai-msg note">Ignored (not part of this calculator): ' + escHtml(check.ignored.slice(0, 12).join(', ')) + '</div>';
+        box.innerHTML = h;
+        pendingAiImport = check.values;
+        btn.hidden = false;
+    }
+    function applyAiImport() {
+        if (!pendingAiImport) { previewAiImport(); return; }
+        const box = document.getElementById('aiImportPreview');
+        const applied = [], skipped = [];
+        const ticks = {};
+        document.querySelectorAll('#aiImportPreview .aiTick').forEach(t => { ticks[t.dataset.key] = t.checked; });
+        AI_FIELDS.forEach(f => {   // calcMode is first in the list, so the spouse sections open before their fields are set
+            if (!(f.key in pendingAiImport) || !ticks[f.key]) return;
+            const el = document.getElementById(f.key);
+            if (!el) return;
+            if (EXP.on && (f.key === 'spendAmount' || f.key === 'spendFrequency')) { skipped.push(f.label); return; }
+            const v = pendingAiImport[f.key];
+            if (f.type === 'bool') el.checked = v; else el.value = v;
+            if (f.type !== 'bool' && String(el.value) !== String(v)) { skipped.push(f.label); return; }
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            applied.push(f.label);
+        });
+        refreshCollapsibleSummaries();
+        pendingAiImport = null;
+        document.getElementById('aiApplyBtn').hidden = true;
+        document.getElementById('aiImportJson').value = '';
+        box.innerHTML = applied.length
+            ? '<div class="ai-msg good">✓ Applied ' + applied.length + ' value' + (applied.length === 1 ? '' : 's') + '. Review them in step 2, adjust anything that\'s off, then calculate.' + (skipped.length ? ' Couldn\'t set: ' + escHtml(skipped.join(', ')) + '.' : '') + '</div>'
+            : '<div class="ai-msg bad">Nothing was ticked, so nothing changed.</div>';
+        showSaveBadge('✓ Personalized — review step 2');
+    }
+
+    function showAiCard() {
+        showStep(1);
+        const sc = document.getElementById('aiShortcut'); if (sc) sc.open = true;
+        setTimeout(function () { const c = document.getElementById('aiPersonalizeCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+    }
+
+// ============================================================
+// ENCRYPTED CLIENT FILES
+// A profile (or all saved profiles) is encrypted in this browser with a
+// passphrase, using AES-256-GCM and a key derived with PBKDF2 (600,000
+// rounds of SHA-256). The passphrase is never stored or sent anywhere.
+// The resulting .onrp file can be emailed, stored in a drive or kept on a
+// phone: without the passphrase it is unreadable, and we cannot recover it.
+// ============================================================
+(function () {
+    'use strict';
+    var FILE_FORMAT = 'onrp-encrypted', BUNDLE_FORMAT = 'onrp-bundle', KDF_ITER = 600000;
+    var AAD = new TextEncoder().encode('onrp-encrypted:1');
+    var unlocked = null; // profiles read from the last opened file
+
+    function $(id) { return document.getElementById(id); }
+    function b64(buf) {
+        var u = new Uint8Array(buf), s = '';
+        for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+        return btoa(s);
+    }
+    function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+    function cryptoOk() { return !!(window.crypto && crypto.subtle && window.isSecureContext !== false); }
     function say(id, msg, cls) {
         var el = $(id); if (!el) return;
         el.className = 'ai-msg' + (cls ? ' ' + cls : '');
@@ -209,110 +338,3 @@ try{ if(window.syncPensionType) window.syncPensionType(); }catch(e){}
         });
         return h + '</table></div>';
     }
-    function finish(box, html) {
-        box.innerHTML = html;
-        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
-    }
-    const note = function () { return Array.prototype.map.call(arguments, t => '<span class="note-text">' + t + '</span>').join(''); };
-    const unit = () => {
-        const p = lastExportProfile;
-        return (p && (p.inflationMode || 'none') !== 'none') ? "All amounts are in today's dollars." : 'All amounts are in dollars.';
-    };
-
-    // ---- 1. Start ages ----
-    window.ptStartAges = function () {
-        const box = $('ptBoxStart'), c = ctx(box); if (!c) return;
-        const combos = [{ q: c.q, o: c.o, mine: true }];
-        [60, 65, 70].forEach(q => [65, 70].forEach(o => { if (!(q === c.q && o === c.o)) combos.push({ q: q, o: o }); }));
-        const ms = combos.map(k => metrics(sim(c, null, k.q, k.o), c.p));
-        const rows = combos.map((k, i) => [PEN + ' ' + k.q + ' · OAS ' + k.o + (k.mine ? ' (your plan)' : ''), money(ms[i].tax), lastsTxt(ms[i]), money(ms[i].left), money(ms[i].estate)]);
-        finish(box, '<div class="ptbox">' + table(['Start ages', 'Lifetime tax', 'Money lasts', 'Savings left', 'Left to family after tax'], rows, bestIdx(ms)) +
-            note('Highlighted = the most left to your family after tax among the options where your spending is still fully funded.', 'A later start pays more each month for fewer years. Your spouse’s start ages stay as entered.', unit()) + '</div>');
-    };
-
-    // ---- 2. Withdrawal strategies ----
-    window.ptStrategies = function () {
-        const box = $('ptBoxStrat'), c = ctx(box); if (!c) return;
-        const p = c.p, minPen = Math.min(c.q, c.o);
-        const start = p.extraRegStartAge > 0 ? p.extraRegStartAge : p.targetAge;
-        const end = p.extraRegEndAge > 0 ? p.extraRegEndAge : Math.max(start, minPen - 1);
-        const altOrder = p.taxFundingOrder === 'tfsa' ? 'nonreg' : 'tfsa';
-        const defs = [{ label: 'Your plan as entered', over: {} },
-            { label: altOrder === 'tfsa' ? 'Spend the TFSA before non-registered savings' : 'Spend non-registered savings before the TFSA', over: { taxFundingOrder: altOrder } }];
-        [10000, 20000, 30000].forEach(x => defs.push({ label: 'Extra RRSP/RRIF withdrawal of ' + money(x) + ' a year', over: { extraRegAmt: x, extraRegStartAge: start, extraRegEndAge: end }, extra: x }));
-        if ((p.tfsaMaxMode || 'off') === 'off') {
-            defs.push({ label: 'Top up the TFSA each year from non-registered savings', over: { tfsaMaxMode: 'nonreg' } });
-            defs.push({ label: 'Top up the TFSA each year with extra RRSP/RRIF withdrawals', over: { tfsaMaxMode: 'registered' } });
-        }
-        let ms = defs.map(d => metrics(sim(c, d.over), p));
-        // One combined row: the best extra-withdrawal level together with the other funding order.
-        let bx = -1; defs.forEach((d, i) => { if (d.extra && ms[i].short === null && (bx < 0 || ms[i].estate > ms[bx].estate)) bx = i; });
-        if (bx >= 0) {
-            const d = { label: money(defs[bx].extra) + ' extra a year, and ' + (altOrder === 'tfsa' ? 'TFSA first' : 'non-registered first'), over: Object.assign({}, defs[bx].over, { taxFundingOrder: altOrder }) };
-            defs.push(d); ms.push(metrics(sim(c, d.over), p));
-        }
-        const rows = defs.map((d, i) => [d.label, money(ms[i].tax), lastsTxt(ms[i]), money(ms[i].death), money(ms[i].estate)]);
-        finish(box, '<div class="ptbox">' + table(['Strategy', 'Lifetime tax', 'Money lasts', 'Tax at death', 'Left to family after tax'], rows, bestIdx(ms)) +
-            note('Extra RRSP/RRIF withdrawals run from age ' + start + ' to ' + end + '.', 'They default to the years before your pensions start; set your own window under Extra RRSP/LIF withdrawals.', 'Highlighted = most left to your family after tax while spending is still fully funded.', 'To use a strategy, change that setting in your plan and recalculate.', unit()) + '</div>');
-    };
-
-    // ---- 3. Weak early markets ----
-    window.ptStress = function () {
-        const box = $('ptBoxStress'), c = ctx(box); if (!c) return;
-        const p = c.p, fb = p.returnModel === 'custom' ? (p.customFallbackReturn ?? p.returnPost) : p.returnPost;
-        const mk = t => ({ returnModel: 'custom', customSeqType: t, customFallbackReturn: fb });
-        const defs = [{ label: 'Your plan as entered', over: {} },
-            { label: 'Weak first years: −10%, −5%, +2%, then your normal return', over: mk('bear_early') },
-            { label: 'Severe first years: −20%, −10%, 0%, then your normal return', over: mk('bear_severe') },
-            { label: 'Slow growth: 1.5% a year for 10 years', over: mk('stagnant') }];
-        const ms = defs.map(d => metrics(sim(c, d.over), p));
-        const rows = defs.map((d, i) => [d.label, lastsTxt(ms[i]), money(ms[i].left), money(ms[i].estate)]);
-        const weak = ms.slice(1).filter(m => m.short !== null).length;
-        finish(box, '<div class="ptbox">' + table(['If the markets are weak early on', 'Money lasts', 'Savings left', 'Left to family after tax'], rows, -1) +
-            note('The bad years come right after you retire, when they hurt most.', weak ? 'Your money runs short in ' + weak + ' of the 3 tests: consider a lower spending target, a later retirement, or keeping a cash reserve for the first years.' : 'Your money lasts in all 3 tests.', unit()) + '</div>');
-    };
-
-    // ---- 4. Estate by age ----
-    window.ptEstate = function () {
-        const box = $('ptBoxEstate'), c = ctx(box); if (!c || !lastFinalRun) return;
-        const p = c.p, t = lastFinalRun.taxAtDeath, es = lastFinalRun.endState, ix = t.inflationIndexAtEnd || 1;
-        let h = '<div class="ptbox"><strong>What your family receives at age ' + t.age + '</strong>';
-        h += table(['Item', 'Amount'], [
-            ['Registered savings (taxed at death)', money(t.registeredBalances / ix)],
-            ['Non-registered savings', money(es.non / ix)],
-            ['Taxable profit on non-registered savings', money(t.nonRegGainIncluded / ix)],
-            ['TFSA (passes tax-free)', money(es.tfsa / ix)],
-            ['Estimated tax at death', money(t.taxAtDeathToday)],
-            ['Left to family after tax', money(t.afterTaxEstateToday)]], 5);
-        if (p.hhRollover) h += note('Your spouse inherits registered accounts without tax at the first death (spousal rollover is on), so this is the tax when the second spouse dies.');
-        const ages = [75, 85, 95].filter(a => a > p.targetAge && a > p.currentAge && a !== p.lifeExpectancy);
-        ages.push(p.lifeExpectancy); ages.sort((a, b) => a - b);
-        const rows = ages.map(a => {
-            const r = sim(c, { lifeExpectancy: a }), tt = r.taxAtDeath;
-            return ['If the plan ended at ' + a, money(tt.portfolioAtEndToday), money(tt.taxAtDeathToday), money(tt.afterTaxEstateToday)];
-        });
-        h += '<div style="margin-top:10px;"><strong>The same plan if it ended at a different age</strong></div>' + table(['Age', 'Savings', 'Tax at death', 'Left to family after tax'], rows, -1);
-        h += note('Tax at death treats registered accounts as income in the final year and counts half of the non-registered profit. Probate and estate fees are not included.', 'Ending the plan earlier means the same spending for fewer years.', unit()) + '</div>';
-        finish(box, h);
-    };
-
-    // ---- 5. Two saved scenarios ----
-    function savedList() {
-        const all = getAllProfiles();
-        return Object.keys(all).map(k => ({ id: k, p: all[k] })).filter(x => x.p.savedExplicitly || x.p.results)
-            .sort((a, b) => (b.p.timestampMs || 0) - (a.p.timestampMs || 0));
-    }
-    window.ptFillSaved = function () {
-        const list = savedList(), box = $('ptBoxSaved');
-        if (!box) return;
-        if (list.length < 1) { box.innerHTML = '<p class="note-text">Save at least one scenario with its results first (Results, then Save scenario).</p>'; $('ptSavedPick').hidden = true; return; }
-        $('ptSavedPick').hidden = false;
-        ['ptSavedA', 'ptSavedB'].forEach((id, n) => {
-            const s = $(id), keep = s.value;
-            s.innerHTML = (lastFinalRun ? '<option value="__now">The plan on screen now</option>' : '') +
-                list.map(x => '<option value="' + escHtml(x.id) + '">' + escHtml(x.p.name || 'Unnamed scenario') + '</option>').join('');
-            if (keep && Array.from(s.options).some(o => o.value === keep)) s.value = keep;
-            else if (n === 1 && s.options.length > 1) s.selectedIndex = 1;
-        });
-        box.innerHTML = '';
-    };

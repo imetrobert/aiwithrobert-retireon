@@ -1,4 +1,4 @@
-[index.html lines 2537-2931; generated piece, edit index.html itself]
+[index.html lines 2551-2945; generated piece, edit index.html itself]
             const v = (r.rrifMinRates && r.rrifMinRates[String(a)] !== undefined) ? r.rrifMinRates[String(a)] : '';
             gridHtml += '<div><label style="font-size:11px; margin:0;">Age ' + a + '</label><input type="number" id="ruleRrifMin_' + a + '" step="0.0001" value="' + v + '" style="padding:6px; font-size:13px;"></div>';
         }

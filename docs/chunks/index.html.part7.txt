@@ -1,4 +1,4 @@
-[index.html lines 2086-2536; generated piece, edit index.html itself]
+[index.html lines 2086-2550; generated piece, edit index.html itself]
                         <label for="recur6StartAge">Starting At Your Age:</label>
                         <input type="number" id="recur6StartAge" min="18" max="110" placeholder="e.g. 65">
                     </div>
@@ -235,6 +235,14 @@
             onSurtaxRate2: 0.36,
             // Ontario tax reduction (low income): basic amount; tax is cut by (2 x amount - tax), never below 0
             onTaxReductionBasic: 300,
+            // Guaranteed Income Supplement (canada.ca, ESDC table 5, October to December 2026; indexed quarterly).
+            // Maximum monthly amounts include the top-up; top-up cut-offs are the incomes where the top-up ends.
+            gisSingleMaxMonthly: 1138.90,
+            gisSingleTopupCutoff: 10496,
+            gisCoupleMaxMonthly: 685.56,
+            gisCoupleTopupCutoff: 8800,
+            // Ontario GAINS (ontario.ca/gains, benefit year July 2026 to June 2027): maximum per person per month.
+            gainsMaxMonthly: 92,
             // RRIF/LIF minimum withdrawal factors (CRA, % of Jan 1 balance).
             // Under 71 the legislated formula 1 / (90 - age) is used instead.
             rrifMinRates: {
@@ -302,6 +310,7 @@ Look up and return these exact figures:
 - The interest rate OSFI uses for the first 15 years of its federal LIF/RLIF maximum-withdrawal formula for this year (published in OSFI's annual LIF maximum guidance; it was 0.0349 for 2026). As a check, OSFI's published maximum for a person aged 65 on December 31 of the prior year should be about 6.03% for 2026.
 
 Set "taxYear" to the tax year these figures are for (for example 2027).
+Also return the Guaranteed Income Supplement figures from canada.ca (Old Age Security payment amounts, most recent quarter): the maximum monthly GIS for a single person who receives OAS (gisSingleMaxMonthly) and its annual income cut-off for top-ups (gisSingleTopupCutoff), and the maximum monthly GIS for a person whose spouse also receives OAS (gisCoupleMaxMonthly) and its top-up cut-off (gisCoupleTopupCutoff). Also the Ontario GAINS maximum monthly payment per single senior for the current benefit year from ontario.ca/gains (gainsMaxMonthly).
 
 Return ONLY a single JSON object inside one fenced code block, formatted exactly like this, with no other text, comments, or explanation inside the code block:
 
@@ -309,6 +318,11 @@ Return ONLY a single JSON object inside one fenced code block, formatted exactly
 {
   "verifiedDate": "${todayStr}",
   "taxYear": 2026,
+  "gisSingleMaxMonthly": 1138.90,
+  "gisSingleTopupCutoff": 10496,
+  "gisCoupleMaxMonthly": 685.56,
+  "gisCoupleTopupCutoff": 8800,
+  "gainsMaxMonthly": 92,
   "fedBpaFull": 16452,
   "fedBpaReduced": 14829,
   "fedBpaPhaseStart": 181440,
