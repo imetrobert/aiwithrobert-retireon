@@ -1,0 +1,308 @@
+[index.html lines 1238-1544; generated piece, edit index.html itself]
+
+            <details class="fold"><summary>Technical details and assumptions</summary><div class="fold-body">
+                <div id="optimizerReportBanner"></div>
+                <div class="results-box" id="summaryOutput"></div>
+            </div></details>
+
+
+            <details class="fold"><summary>Save or share</summary><div class="fold-body">
+                <div class="export-panel" style="margin-bottom:10px;"><div class="export-level"><div class="export-what"><b>One-page summary</b><span>Your plan, key results and the first years on a single portrait page to share with your advisor or accountant.</span></div>
+                <div class="export-btns"><button type="button" class="save-btn" onclick="ptOnePage()">🖨️ PDF</button></div></div></div>
+                            <div class="export-panel">
+                <strong style="font-size:13px;">Export the schedule — choose a level of detail</strong>
+                <div class="export-level">
+                    <div class="export-what"><b>Level 1 — Summary</b><span>One total withdrawal per account, balances, pensions, tax and net spend. A quick overview.</span></div>
+                    <div class="export-btns"><button type="button" class="secondary" onclick="exportScheduleCsv('summary')">⬇️ CSV</button><button type="button" class="secondary" onclick="exportSchedulePdf('summary')">🖨️ PDF</button></div>
+                </div>
+                <div class="export-level">
+                    <div class="export-what"><b>Level 2 — Purpose detail</b><span>Adds Income / Event / Tax / Transfer to every withdrawal, plus event names. Adds back to Level 1. For planning "what do I do this year?".</span></div>
+                    <div class="export-btns"><button type="button" class="secondary" onclick="exportScheduleCsv('purposes')">⬇️ CSV</button><button type="button" class="secondary" onclick="exportSchedulePdf('purposes')">🖨️ PDF</button></div>
+                </div>
+                <div class="export-level">
+                    <div class="export-what"><b>Level 3 — Full audit</b><span>Every input, rule and assumption with full-precision results, including the purpose split, so any number can be re-checked.</span></div>
+                    <div class="export-btns"><button type="button" class="save-btn" onclick="copyAuditExport()">🔍 Copy</button><button type="button" class="secondary" onclick="downloadAuditExport()">⬇️ .json</button></div>
+                </div>
+            </div>
+                <span class="note-text">PDF export opens your phone's print sheet — choose "Save to Files" or "Save as PDF" there rather than an actual printer. CSV opens or downloads a spreadsheet file you can import into Excel/Numbers or hand to your accountant. CSV uses negative numbers instead of parentheses for money leaving an account, which spreadsheets total up correctly.</span>
+            </div></details>
+
+            <div id="saveResultsCard" class="save-card">
+                <label for="resultsProfileName">Name this scenario (optional):</label>
+                <input type="text" id="resultsProfileName" maxlength="60" placeholder="e.g. Base case, Retire at 55, Bear market test" oninput="document.getElementById('profileName').value = this.value;">
+                <div id="saveResultsStatus" class="note-text" style="margin:0;">Not saved yet.</div>
+                <button type="button" class="save-btn save-big" onclick="saveScenario()">💾 Save scenario</button>
+                <div id="cloudSaveNote" class="note-text" style="margin:6px 0 0;"></div>
+            </div>
+            <span class="note-text">Every calculation auto-saves your inputs as a draft. To keep this plan <em>and its results</em> under a name, tap <strong>💾 Save scenario</strong>. To open it again later, choose <strong>Load scenario</strong> in the menu.</span>
+
+            <div class="btn-group step-nav step-nav-3">
+                <button type="button" class="secondary" onclick="editProfile()">← Edit inputs</button>
+            </div>
+        </div>
+
+        <div class="question-step" data-step="5">
+
+            <div class="step-head"><div class="eyebrow">Saved</div><h2>Load scenario</h2></div>
+            <div class="ai-card" id="deviceNote"><p>Scenarios you saved on this device. Tap Load to reopen one.</p></div>
+            <div id="cloudBox"></div>
+            <div class="results-box" id="profileListContainer">
+                <p>No saved profiles found.</p>
+            </div>
+
+            <details class="fold" ontoggle="if(this.open)ptFillSaved()"><summary>Compare two scenarios</summary><div class="fold-body">
+                <div id="ptSavedPick" hidden>
+                    <label for="ptSavedA">First scenario</label><select id="ptSavedA"></select>
+                    <label for="ptSavedB" style="margin-top:8px;">Second scenario</label><select id="ptSavedB"></select>
+                    <button type="button" class="save-btn" style="margin-top:10px" onclick="ptCompareSaved()">Compare</button>
+                </div>
+                <div id="ptBoxSaved"></div>
+            </div></details>
+
+            <div class="ai-card" id="vaultCard">
+                <h3>🔐 Client files (encrypted)</h3>
+                <p>Save a client’s plan as a file locked with a passphrase, and open it again later on any device. The file is encrypted here in your browser (AES-256). Nothing is uploaded, and the passphrase is never stored — if it is lost, the file cannot be opened.</p>
+                <details class="fold" open>
+                    <summary>Create an encrypted file</summary>
+                    <label for="vaultScope">What to include:</label>
+                    <select id="vaultScope">
+                        <option value="current">The scenario on screen now</option>
+                        <option value="all">All my saved profiles</option>
+                    </select>
+                    <label for="vaultLabel" style="margin-top:8px;">Client or file label (kept inside the file and used for its name):</label>
+                    <input type="text" id="vaultLabel" maxlength="60" placeholder="e.g. Tremblay household" autocomplete="off">
+                    <label for="vaultPass" style="margin-top:8px;">Passphrase (10+ characters):</label>
+                    <input type="password" id="vaultPass" autocomplete="new-password">
+                    <label for="vaultPass2" style="margin-top:8px;">Type the passphrase again:</label>
+                    <input type="password" id="vaultPass2" autocomplete="new-password">
+                    <button type="button" class="save-btn" style="margin-top:10px" onclick="vaultExport()">🔒 Create encrypted file</button>
+                    <div id="vaultExportMsg" class="ai-msg" role="status"></div>
+                </details>
+                <details class="fold" style="margin-top:8px;">
+                    <summary>Open an encrypted file</summary>
+                    <label for="vaultFile">Choose a .onrp file:</label>
+                    <input type="file" id="vaultFile" accept=".onrp,application/octet-stream">
+                    <label for="vaultOpenPass" style="margin-top:8px;">Passphrase:</label>
+                    <input type="password" id="vaultOpenPass" autocomplete="current-password">
+                    <button type="button" class="save-btn" style="margin-top:10px" onclick="vaultOpen()">🔓 Unlock file</button>
+                    <div id="vaultOpenMsg" class="ai-msg" role="status"></div>
+                    <div id="vaultList"></div>
+                    <button type="button" class="secondary" style="margin-top:8px" onclick="vaultForget()">Clear from screen</button>
+                </details>
+                <p style="margin-top:10px">Tip for advisors: use one file per client, share the passphrase by phone or in person (not in the same email as the file), and delete the file when you no longer need it. Check your firm’s rules on storing client data.</p>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="secondary" onclick="showStep(1)">Back to Form</button>
+            </div>
+        </div>
+
+        <div class="question-step" data-step="6">
+            <div class="step-head"><div class="eyebrow">Advanced</div><h2>Tax &amp; benefit rules</h2></div>
+            <div class="verify-banner">
+                This page never connects to the CRA or the Ontario government, so it can't fetch live rates itself. Rates below are dated <strong id="rulesVerifiedDateLabel"></strong>.
+            </div>
+
+            <div class="tax-rules-box" style="border: 2px solid var(--accent);">
+                <h4>🔄 Update via Paste (once a year, ~2 minutes)</h4>
+                <ol style="font-size:12px; line-height:1.7; padding-left:18px; margin-top:0;">
+                    <li>Tap <strong>Copy Prompt to Clipboard</strong> below.</li>
+                    <li>Open a chat with any AI (Claude, ChatGPT, Gemini, etc.), tap and hold in the message box → <strong>Paste</strong> → send it.</li>
+                    <li>In its reply, tap and hold inside the JSON code block → <strong>Select All</strong> → <strong>Copy</strong> (or tap the copy icon on the block if one is shown).</li>
+                    <li>Come back to this page, tap inside the "Paste updated rates JSON here" box further down, tap and hold → <strong>Paste</strong>.</li>
+                    <li>Tap <strong>Import Pasted Rates</strong>. The "last verified" date above updates automatically.</li>
+                </ol>
+                <label for="updatePromptText">Ready-made prompt — works with any AI, not just Claude:</label>
+                <textarea id="updatePromptText" rows="6" readonly style="width:100%; box-sizing:border-box; padding:9px; border:1px solid #cbd5e1; border-radius:6px; font-family:monospace; font-size:11px; background:#f8fafc;"></textarea>
+                <button type="button" class="save-btn" onclick="copyUpdatePrompt()">📋 Copy Prompt to Clipboard</button>
+                <span id="copyPromptStatusMsg" style="font-size:12px; margin-left:8px;"></span>
+
+                <div style="margin-top:18px; border-top:1px solid #e2e8f0; padding-top:12px;">
+                    <label for="importRulesJson">Paste updated rates JSON here:</label>
+                    <textarea id="importRulesJson" rows="6" style="width:100%; box-sizing:border-box; padding:9px; border:1px solid #cbd5e1; border-radius:6px; font-family:monospace; font-size:11px;" placeholder='{"verifiedDate":"2027-01-15","fedBpaFull":...}'></textarea>
+                    <div id="importStatusMsg" style="font-size:12px; margin: 6px 0 10px 0;"></div>
+                    <button type="button" class="save-btn" onclick="importTaxRulesFromJson()">Import Pasted Rates</button>
+                </div>
+
+                <div style="margin-top:16px; border-top:1px solid #e2e8f0; padding-top:12px;">
+                    <label for="exportRulesJson">Or export your current rates (to hand to an AI as a reference, or back them up):</label>
+                    <textarea id="exportRulesJson" rows="4" readonly style="width:100%; box-sizing:border-box; padding:9px; border:1px solid #cbd5e1; border-radius:6px; font-family:monospace; font-size:11px; background:#f8fafc;"></textarea>
+                    <button type="button" class="secondary" style="margin-top:8px;" onclick="copyTaxRulesAsJson()">Copy Current Rules as JSON</button>
+                    <span id="copyStatusMsg" style="font-size:12px; margin-left:8px;"></span>
+                </div>
+
+                <p class="note-text" style="margin-top:12px;">Prefer to check the sources yourself? Federal brackets/BPA/credits: <strong>canada.ca</strong>. Ontario brackets, surtax and credits: <strong>ontario.ca/taxes</strong> (and form ON428 on <strong>canada.ca</strong>). CPP and OAS amounts &amp; clawback threshold: <strong>canada.ca</strong>. Governments typically announce the new year's figures each November.</p>
+            </div>
+
+            <p style="font-size:12px; color:#64748b;">Or edit individual fields by hand below:</p>
+
+            <div class="tax-rules-box">
+                <h4>Federal (CRA)</h4>
+                <div class="row">
+                    <div><label>Basic Personal Amount (full):</label><input type="number" id="ruleFedBpaFull" step="1"></div>
+                    <div><label>BPA (reduced, top bracket):</label><input type="number" id="ruleFedBpaReduced" step="1"></div>
+                </div>
+                <div class="row">
+                    <div><label>BPA phase-out starts at income:</label><input type="number" id="ruleFedBpaPhaseStart" step="1"></div>
+                    <div><label>BPA phase-out ends at income:</label><input type="number" id="ruleFedBpaPhaseEnd" step="1"></div>
+                </div>
+                <label>Federal Bracket Thresholds &amp; Rates (5 brackets — top bracket has no ceiling):</label>
+                <div class="row">
+                    <div><input type="number" id="ruleFedT1" step="1" placeholder="Threshold 1"></div>
+                    <div><input type="number" id="ruleFedR1" step="0.001" placeholder="Rate 1"></div>
+                </div>
+                <div class="row">
+                    <div><input type="number" id="ruleFedT2" step="1" placeholder="Threshold 2"></div>
+                    <div><input type="number" id="ruleFedR2" step="0.001" placeholder="Rate 2"></div>
+                </div>
+                <div class="row">
+                    <div><input type="number" id="ruleFedT3" step="1" placeholder="Threshold 3"></div>
+                    <div><input type="number" id="ruleFedR3" step="0.001" placeholder="Rate 3"></div>
+                </div>
+                <div class="row">
+                    <div><input type="number" id="ruleFedT4" step="1" placeholder="Threshold 4"></div>
+                    <div><input type="number" id="ruleFedR4" step="0.001" placeholder="Rate 4"></div>
+                </div>
+                <div class="row">
+                    <div><label>Top rate (no ceiling):</label><input type="number" id="ruleFedR5" step="0.001"></div>
+                    <div><label>Credit rate for BPA/age/pension credits:</label><input type="number" id="ruleFedCreditRate" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Age Amount (max, 65+):</label><input type="number" id="ruleFedAgeMax" step="1"></div>
+                    <div><label>Age Amount income threshold:</label><input type="number" id="ruleFedAgeThreshold" step="1"></div>
+                </div>
+                <div class="row">
+                    <div><label>Age Amount reduction rate:</label><input type="number" id="ruleFedAgeReduction" step="0.001"></div>
+                    <div><label>Pension Income Amount (max):</label><input type="number" id="ruleFedPensionMax" step="1"></div>
+                </div>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Ontario (Ontario Ministry of Finance / CRA form ON428)</h4>
+                <div class="row">
+                    <div><label>Ontario Basic Personal Amount:</label><input type="number" id="ruleOnBpa" step="1"></div>
+                    <div><label>Credit rate (lowest Ontario rate):</label><input type="number" id="ruleOnCreditRate" step="0.0001"></div>
+                </div>
+                <label>Ontario Bracket Thresholds &amp; Rates (5 brackets, top bracket has no ceiling):</label>
+                <div class="row"><div><input type="number" id="ruleOnT1" step="1" placeholder="Threshold 1"></div><div><input type="number" id="ruleOnR1" step="0.0001" placeholder="Rate 1"></div></div>
+                <div class="row"><div><input type="number" id="ruleOnT2" step="1" placeholder="Threshold 2"></div><div><input type="number" id="ruleOnR2" step="0.0001" placeholder="Rate 2"></div></div>
+                <div class="row"><div><input type="number" id="ruleOnT3" step="1" placeholder="Threshold 3"></div><div><input type="number" id="ruleOnR3" step="0.0001" placeholder="Rate 3"></div></div>
+                <div class="row"><div><input type="number" id="ruleOnT4" step="1" placeholder="Threshold 4"></div><div><input type="number" id="ruleOnR4" step="0.0001" placeholder="Rate 4"></div></div>
+                <div class="row"><div><label>Top Ontario rate (no ceiling):</label><input type="number" id="ruleOnR5" step="0.0001"></div></div>
+                <span class="note-text">Ontario does not index its $150,000 and $220,000 thresholds; the planner keeps them fixed in future years.</span>
+                <label>Additional Ontario credits not modeled above ($/yr, optional; the age and pension amounts are calculated automatically, so do not re-enter them):</label>
+                <input type="number" id="ruleOnExtra" step="1">
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>OAS Clawback (Pension Recovery Tax)</h4>
+                <div class="row">
+                    <div><label>Minimum income recovery threshold:</label><input type="number" id="ruleOasThreshold" step="1"></div>
+                    <div><label>Recovery rate:</label><input type="number" id="ruleOasRate" step="0.001"></div>
+                </div>
+                <span class="note-text">In couple mode, the clawback is calculated by splitting total household taxable income evenly between spouses (a simplification — real clawback is based on each person's own individual income, which this tool doesn't track separately income-source by income-source).</span>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Ontario Senior Credits (age 65+)</h4>
+                <div class="row">
+                    <div><label>Age amount:</label><input type="number" id="ruleOnAgeAmt" step="1"></div>
+                    <div><label>Pension income amount (max):</label><input type="number" id="ruleOnRetAmt" step="1"></div>
+                </div>
+                <div class="row">
+                    <div><label>Age amount reduction threshold (your own net income):</label><input type="number" id="ruleOnSeniorThreshold" step="1"></div>
+                    <div><label>Reduction rate:</label><input type="number" id="ruleOnSeniorRate" step="0.0001"></div>
+                </div>
+                <span class="note-text">The age amount is reduced by this rate on income above the threshold. Each credit is multiplied by the Ontario credit rate above. In a couple, each spouse is tested on their own half of the household income.</span>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Ontario Surtax and Tax Reduction</h4>
+                <span class="note-text">The surtax is added to Ontario tax: 20% of the Ontario tax above the first threshold, plus another 36% of the amount above the second. The low-income tax reduction cuts Ontario tax by (2 x the basic amount minus the tax), never below zero.</span>
+                <div class="row">
+                    <div><label>Surtax threshold 1 ($ of Ontario tax):</label><input type="number" id="ruleOnSurtaxT1" step="1"></div>
+                    <div><label>Surtax rate 1:</label><input type="number" id="ruleOnSurtaxR1" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Surtax threshold 2 ($ of Ontario tax):</label><input type="number" id="ruleOnSurtaxT2" step="1"></div>
+                    <div><label>Surtax rate 2 (in addition to rate 1):</label><input type="number" id="ruleOnSurtaxR2" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Tax reduction basic amount ($):</label><input type="number" id="ruleOnReduction" step="1"></div>
+                </div>
+                <span class="note-text">The Ontario Health Premium (up to $900 a year) is also added; its income bands are set in law and are built into the planner.</span>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>RRIF / LIF Minimum Withdrawal Rates (CRA)</h4>
+                <span class="note-text">% of your January 1 balance that must come out each year. Under age 71 the legislated formula 1 ÷ (90 − age) is used automatically (e.g. 2.86% at 55). From 71 these table values apply. The same minimums apply to RRIFs and LIFs, federal or Ontario.</span>
+                <div id="rrifMinGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0;"></div>
+                <label>Age 95 and over:</label>
+                <input type="number" id="ruleRrifMin95" step="0.0001">
+                <h4 style="margin-top:14px;">Federal LIF Maximum — OSFI Reference Rate</h4>
+                <input type="number" id="ruleFedLifRefRate" step="0.0001">
+                <span class="note-text">OSFI resets this each January (2026: 0.0349). It drives the maximum withdrawal for federally regulated LIFs when you leave the withdrawal cap blank. Check: age 65 should give 6.03% for 2026. Ontario-regulated LIFs use a fixed 6% table (age 65 = 7.26%) and do not depend on this rate.</span>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Lump-Sum Withholding on Registered Withdrawals (Ontario / rest of Canada)</h4>
+                <span class="note-text">What your institution deducts at the moment of a withdrawal above the RRIF/LIF minimum. Outside Quebec the rate is the federal rate for the tier (10%, 20%, 30%), applied to the whole payment, per account; Ontario adds no provincial withholding. It's a prepayment of your tax, not extra tax.</span>
+                <div class="row">
+                    <div><label>Tier 1 up to ($):</label><input type="number" id="ruleWhTier1" step="1"></div>
+                    <div><label>Tier 2 up to ($):</label><input type="number" id="ruleWhTier2" step="1"></div>
+                </div>
+                <div class="row">
+                    <div><label>Federal rate, tier 1:</label><input type="number" id="ruleWhFed1" step="0.001"></div>
+                    <div><label>Federal rate, tier 2:</label><input type="number" id="ruleWhFed2" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Federal rate, above tier 2:</label><input type="number" id="ruleWhFed3" step="0.001"></div>
+                    <div><label>Provincial flat rate (none in Ontario):</label><input type="number" id="ruleWhProv" step="0.001"></div>
+                </div>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Inflation Assumptions</h4>
+                <span class="note-text">Used when you pick an inflation option on the main form. Long-run rate = Bank of Canada target (also the CPP/CPP actuaries' ultimate assumption). Near-term path = the government actuaries' CPI projections for the next year(s), then the long-run rate.</span>
+                <label>Long-run inflation rate:</label>
+                <input type="number" id="ruleInflLong" step="0.001">
+                <label>Near-term path (decimals, next year first, comma-separated):</label>
+                <input type="text" id="ruleInflNear" placeholder="0.021">
+            </div>
+
+            <div class="btn-group">
+                <button type="button" class="secondary" onclick="showStep(1)">Back to Form</button>
+                <div>
+                    <button type="button" class="warn-btn" style="margin-right: 8px;" onclick="resetTaxRulesToDefault()">Reset to Verified Defaults</button>
+                    <button type="button" class="save-btn" onclick="saveTaxRulesFromForm()">Save as My Rules</button>
+                </div>
+            </div>
+        </div>
+        <div class="question-step" data-step="7">
+            <div class="step-head"><div class="eyebrow">Optional</div><h2>🎉 Life events</h2><p>One-time lump sums, and costs that repeat each year. Tap a card to fill it in.</p></div>
+            <div class="expand-all"><button type="button" class="link-btn" onclick="setAllCards(true)">Expand all</button><button type="button" class="link-btn" onclick="setAllCards(false)">Collapse all</button></div>
+            <div class="verify-banner" style="background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a;">
+                Optional. Use this for a one-time expense that isn't part of your regular ongoing spending — a wedding, a health crisis, a major home repair, helping a family member, etc. Enter up to 10 events: a name, the lump sum you'll need, and the age and month you'll need it.
+            </div>
+            <div class="verify-banner" style="background:#f0fdf4; border-color:#bbf7d0; color:#14532d;">
+                <strong>How the model funds each event:</strong> in the order that costs the least tax — TFSA first (tax-free, no income or OAS clawback impact), then non-registered savings (only the gain portion is taxed), and only then your registered accounts (RRSP/LIRA/FTQ) as a last resort, since those are fully taxable and could push you into a higher bracket or trigger OAS clawback that year. The results screen shows exactly how each event ended up being funded, and the schedule table flags which year(s) had one.
+            </div>
+            <div class="asset-row" id="presetBox">
+                <h4>Add a common event</h4>
+                <select id="presetSel">
+                    <option value="">Choose an event...</option>
+                    <optgroup label="One-time costs">
+                        <option value="car">Replace the car</option>
+                        <option value="reno">Home renovation or major repairs</option>
+                        <option value="move">Moving or downsizing costs</option>
+                        <option value="help">Help a child or grandchild</option>
+                    </optgroup>
+                    <optgroup label="Costs that repeat each year">
+                        <option value="care">Long-term care (home help or residence)</option>
+                        <option value="travel">Travel in the early retirement years</option>
+                        <option value="health">Health costs not covered by insurance</option>
+                    </optgroup>
+                </select>
+                <button type="button" class="secondary" style="margin-top:8px;" onclick="ptAddPreset()">Add to my list</button>
+                <span class="note-text" id="presetMsg">Fills the next empty row with an example amount and age that you can change.</span>
+            </div>
+            <span class="note-text">The month is used for your own planning reference — this tool simulates year-by-year, so it doesn't change the math within a year, only which age/year the lump sum lands in.</span>

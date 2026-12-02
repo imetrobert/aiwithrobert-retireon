@@ -1,0 +1,315 @@
+[index.html lines 7110-7423; generated piece, edit index.html itself]
+            const t = (b.textContent || '').trim();
+            let head = 'ⓘ Good to know';
+            TIPS.forEach(x => { if (t.indexOf(x[0]) === 0) head = x[1]; });
+            const d = document.createElement('details'); d.className = 'tipbox';
+            const sm = document.createElement('summary'); sm.textContent = head; d.appendChild(sm);
+            b.parentNode.insertBefore(d, b); const w = document.createElement('div'); w.appendChild(b); d.appendChild(w);
+            b.style.margin = '0'; b.style.border = '0'; b.style.background = 'transparent';
+        });
+    }
+
+    function initUi() {
+        // Number pads: decimals for money, plain digits for ages (returns can be negative, so they keep the full keypad).
+        document.querySelectorAll('input[type="number"]').forEach(i => {
+            if (/eturn|Volatil/i.test(i.id)) return;
+            i.setAttribute('inputmode', /Age|Year|Expectancy/i.test(i.id) ? 'numeric' : 'decimal');
+        });
+        initCollapsibles();
+        initInfoNotes();
+        document.addEventListener('click', e => {
+            const m = document.getElementById('toolMenu');
+            if (m && !m.hasAttribute('hidden') && !e.target.closest('#toolMenu') && !e.target.closest('#menuBtn')) closeMenu();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+        updateStepper(1);
+    }
+    initUi();
+
+    // ============================================================
+    // PERSONALIZE WITH AI
+    // The page never talks to an AI itself. It gives the person a
+    // prompt to paste into any AI assistant; the assistant interviews
+    // them and answers with one JSON block, which they paste back here.
+    // Nothing is applied until it has been previewed and ticked.
+    // ============================================================
+    const AI_FORMAT = 'ontario-retirement-profile';
+    const AI_FIELDS = [
+        { key: 'calcMode', type: 'enum', values: ['single', 'couple'], label: 'Planning for', help: '"single" = one person; "couple" = the person plus a spouse/partner' },
+        { key: 'livesAlone', type: 'enum', values: ['yes', 'no'], label: 'Lives alone (single only)', help: 'not used in Ontario; leave "yes"' },
+        { key: 'currentAge', type: 'num', int: true, min: 18, max: 100, label: 'Your age', help: 'age today' },
+        { key: 'targetAge', type: 'num', int: true, min: 40, max: 80, label: 'Retirement age', help: 'age they plan to stop working' },
+        { key: 'alreadyRetired', type: 'bool', label: 'Already retired', help: 'true only if already retired' },
+        { key: 'spouseAge', type: 'num', int: true, min: 18, max: 100, label: 'Spouse age', help: 'couple only' },
+        { key: 'lifeExpectancy', type: 'num', int: true, min: 70, max: 110, label: 'Plan until age', help: 'age to plan to (90 if unsure)' },
+        { key: 'spendAmount', type: 'num', money: true, min: 0, max: 100000, label: 'Spending target', help: 'AFTER-TAX spending in today\'s dollars, per spendFrequency (a monthly figure for most people)' },
+        { key: 'spendFrequency', type: 'enum', values: ['monthly', 'weekly', 'yearly'], label: 'Spending frequency', help: '"monthly" unless they think in weekly or yearly amounts' },
+        { key: 'currentRrsp', type: 'num', money: true, min: 0, max: 1e9, label: 'RRSP / RRIF balance', help: 'total market value today' },
+        { key: 'contribRrsp', type: 'num', money: true, min: 0, max: 1e7, label: 'RRSP yearly contribution', help: 'dollars per year until retirement' },
+        { key: 'currentTfsa', type: 'num', money: true, min: 0, max: 1e9, label: 'TFSA balance', help: 'market value today' },
+        { key: 'contribTfsa', type: 'num', money: true, min: 0, max: 1e7, label: 'TFSA yearly contribution', help: 'dollars per year until retirement' },
+        { key: 'currentNonReg', type: 'num', money: true, min: 0, max: 1e9, label: 'Non-registered balance', help: 'taxable investment accounts, market value today' },
+        { key: 'contribNonReg', type: 'num', money: true, min: 0, max: 1e7, label: 'Non-registered yearly contribution', help: 'dollars per year until retirement' },
+        { key: 'nonRegCapitalGainsPct', type: 'num', min: 0, max: 100, label: 'Non-registered unrealized gain %', help: 'how much of the non-registered value is untaxed gain, as a percent (0-100); ask about cost base (ACB) if they know it' },
+        { key: 'nonRegYieldPct', type: 'num', min: 0, max: 10, label: 'Non-registered taxable income %', help: 'interest/dividends/distributions taxed each year, as % of the balance (about 2 if unsure)' },
+        { key: 'liraBalance', type: 'num', money: true, min: 0, max: 1e9, label: 'LIRA / LIF balance', help: 'locked-in account(s) from a former employer pension' },
+        { key: 'contribLira', type: 'num', money: true, min: 0, max: 1e7, label: 'LIRA yearly contribution', help: 'usually 0' },
+        { key: 'liraJurisdiction', type: 'enum', values: ['ontario', 'federal'], label: 'LIRA jurisdiction', help: '"ontario" if the former employer was Ontario-regulated; "federal" for federally regulated employers (banks, telecom, airlines, railways, interprovincial transport)' },
+        { key: 'fedDcBalance', type: 'num', money: true, min: 0, max: 1e9, label: 'Federal DC pension balance', help: 'balance in a defined-contribution pension from a FEDERALLY regulated employer (0 if none)' },
+        { key: 'contribFedDc', type: 'num', money: true, min: 0, max: 1e7, label: 'Federal DC yearly contribution', help: 'employee + employer dollars per year' },
+        { key: 'ftqBalance', type: 'num', money: true, min: 0, max: 1e9, label: 'Labour-sponsored fund balance', help: 'not used in Ontario; leave 0' },
+        { key: 'contribFtq', type: 'num', money: true, min: 0, max: 1e7, label: 'Labour-sponsored fund yearly contribution', help: 'not used in Ontario; leave 0' },
+        { key: 'cppMonthlyAmt', type: 'num', money: true, min: 0, max: 4000, label: 'CPP monthly at 65', help: 'estimated monthly CPP if it starts at 65, from their My Service Canada Account CPP statement (about 800-1,400 for a typical career if unsure)' },
+        { key: 'cppStartAge', type: 'num', int: true, min: 60, max: 72, label: 'CPP start age', help: 'age they plan to start CPP (65 if unsure)' },
+        { key: 'oasStartAge', type: 'num', int: true, min: 65, max: 70, label: 'OAS start age', help: 'age they plan to start Old Age Security (65 if unsure)' },
+        { key: 'ownPensionAnnual', type: 'num', money: true, min: 0, max: 1e6, label: 'Own employer pension (yearly)', help: 'defined-BENEFIT pension (e.g. DB pension, municipal, university, federal public service) in dollars per YEAR in today\'s dollars, from their statement; 0 if none' },
+        { key: 'ownPensionStartAge', type: 'num', int: true, min: 40, max: 80, label: 'Own pension start age', help: 'age the pension starts paying' },
+        { key: 'ownPensionIndexPct', type: 'num', min: 0, max: 100, label: 'Own pension indexation %', help: 'share of inflation the pension is indexed to, 0-100 (about 50 for DB pension service since 2000)' },
+        { key: 'spouseCppMonthlyAmt', type: 'num', money: true, min: 0, max: 4000, label: 'Spouse CPP monthly at 65', help: 'couple only' },
+        { key: 'spouseCppStartAge', type: 'num', int: true, min: 60, max: 72, label: 'Spouse CPP start age', help: 'couple only' },
+        { key: 'spouseOasStartAge', type: 'num', int: true, min: 65, max: 70, label: 'Spouse OAS start age', help: 'couple only' },
+        { key: 'spouseDbSalary', type: 'num', money: true, min: 0, max: 1e6, label: 'Spouse DB pension best-5-year salary', help: 'couple only; spouse in a defined-benefit plan such as OMERS, HOOPP or OTPP, else 0' },
+        { key: 'spouseRetirementAge', type: 'num', int: true, min: 40, max: 80, label: 'Spouse retirement age', help: 'couple only' },
+        { key: 'spouseDbStartYear', type: 'num', int: true, min: 1970, max: 2026, label: 'Spouse DB pension service start year', help: 'couple only; calendar year they joined DB pension' },
+        { key: 'spouseTfsa', type: 'num', money: true, min: 0, max: 1e9, label: 'Spouse TFSA balance', help: 'couple only' },
+        { key: 'spouseContribTfsa', type: 'num', money: true, min: 0, max: 1e7, label: 'Spouse TFSA yearly contribution', help: 'couple only' }
+    ];
+    let pendingAiImport = null;
+
+    function buildAiPrompt() {
+        const fieldLines = AI_FIELDS.map(f => {
+            let t = f.type === 'enum' ? 'one of ' + f.values.map(v => '"' + v + '"').join(' / ')
+                : f.type === 'bool' ? 'true or false'
+                : 'number ' + f.min + ' to ' + f.max + (f.int ? ' (whole number)' : '');
+            return '- ' + f.key + ' — ' + f.help + ' [' + t + ']';
+        }).join('\n');
+        return [
+            'You are helping me fill in a free Ontario retirement-planning calculator. Interview me, then give me one block of JSON that I will paste into the calculator.',
+            '',
+            'How to interview me:',
+            '- Ask short, plain-language questions, one or two at a time. Skip anything that clearly does not apply to me.',
+            '- Rough numbers are fine. If I am unsure what something means (RRSP, TFSA, LIRA, CPP, OAS, DB pension…), explain it in one sentence and help me find the number (for example my My Service Canada Account statement for CPP, or my pension plan statement).',
+            '- If I attach statements, screenshots or photos (RRSP, TFSA, LIRA/LIF, or non-registered account statements, my employer pension statement, my Service Canada CPP and OAS statements), read the figures from them yourself instead of asking me to type them. If you cannot open an attachment, say so and ask me to type the figures.',
+            '- Before the JSON, show a short list of what you read (document, figure, which field it fills, the statement date) and ask me to confirm or correct it. Flag anything blurry, cropped, out of date or ambiguous and ask me instead of guessing.',
+            '- Keep account types apart: RRSP/RRIF is not a LIRA/LIF (locked-in); a TFSA is separate; a fixed monthly pension for life (defined benefit) is not an account balance (defined contribution). Use today\'s market value from the latest statement, not the amount contributed. Note whether a locked-in account follows Ontario (FSRA) or federal rules if the statement shows it.',
+            '- Ignore and never repeat my name, address, SIN or account numbers, even if they appear on a statement.',
+            '- Do not ask for my name, address, SIN, account numbers or anything else that identifies me.',
+            '- All amounts are in Canadian dollars. Spending is AFTER tax and in today\'s dollars. Balances are today\'s market values.',
+            '- Never invent a figure. If I do not know something, leave that field out of the JSON.',
+            '',
+            'When I say I am done (or you have enough), reply with ONE JSON object in a code block, exactly in this shape, followed by one sentence telling me to paste it into the calculator:',
+            '{"format":"' + AI_FORMAT + '","version":1,"profile":{ ...only the fields I gave you... },"notes":"one short sentence listing anything you assumed"}',
+            '',
+            'Allowed fields in "profile" (use these exact names; leave out any you do not have an answer for):',
+            fieldLines,
+            '',
+            'Start by asking whether I am planning for myself alone or for a couple, my age, and the age I hope to retire.'
+        ].join('\n');
+    }
+
+    function fallbackCopy(text, done) {
+        const det = document.getElementById('aiPromptDetails');
+        const ta = document.getElementById('aiPromptText');
+        ta.value = text;
+        if (det) det.open = true;
+        ta.focus(); ta.select();
+        try { ta.setSelectionRange(0, text.length); } catch (e) { /* ignore */ }
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        if (ok) done(); else showSaveBadge('Press and hold the text, choose Select All, then Copy');
+    }
+    function copyAiPrompt() {
+        const text = buildAiPrompt();
+        const done = () => showSaveBadge('✓ Prompt copied — paste it into your AI chat');
+        document.getElementById('aiPromptText').value = text;
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+            fallbackCopy(text, done);
+        }
+    }
+
+    function aiFmt(f, v) {
+        if (v === null || v === undefined || v === '' || (typeof v === 'number' && isNaN(v))) return '—';
+        if (f.type === 'bool') return v ? ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? 'Oui' : 'Yes') : ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? 'Non' : 'No');
+        if (f.type === 'enum') return String(v);
+        return f.money ? '$' + Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100) + (/Pct$/.test(f.key) ? '%' : '');
+    }
+    function aiCurrent(f) {
+        const el = document.getElementById(f.key);
+        if (!el) return null;
+        if (f.type === 'bool') return el.checked;
+        if (f.type === 'enum') return el.value;
+        const n = parseFloat(el.value);
+        return isNaN(n) ? null : n;
+    }
+    function extractJsonObject(raw) {
+        const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+        if (a < 0 || b <= a) return null;
+        return raw.slice(a, b + 1);
+    }
+    function validateAiImport(obj) {
+        const errors = [], values = {}, ignored = [];
+        if (!obj || typeof obj !== 'object') return { errors: ['that is not a profile'] };
+        if (obj.format !== AI_FORMAT) return { errors: ['it is missing "format": "' + AI_FORMAT + '" — ask the AI to follow the format exactly'] };
+        if (obj.version !== 1) errors.push('unsupported version ' + obj.version);
+        const pr = obj.profile;
+        if (!pr || typeof pr !== 'object') return { errors: ['there is no "profile" section'] };
+        Object.keys(pr).forEach(k => { if (!AI_FIELDS.some(f => f.key === k)) ignored.push(k); });
+        AI_FIELDS.forEach(f => {
+            let v = pr[f.key];
+            if (v === undefined || v === null || v === '') return;
+            if (f.type === 'bool') {
+                if (typeof v !== 'boolean') { errors.push(f.key + ' must be true or false'); return; }
+            } else if (f.type === 'enum') {
+                if (typeof v !== 'string' || f.values.indexOf(v) < 0) { errors.push(f.key + ' must be one of ' + f.values.join(', ')); return; }
+            } else {
+                if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) v = Number(v);
+                if (typeof v !== 'number' || !isFinite(v)) { errors.push(f.key + ' must be a number'); return; }
+                if (f.int) v = Math.round(v);
+                if (v < f.min || v > f.max) { errors.push(f.key + ' must be between ' + f.min + ' and ' + f.max); return; }
+            }
+            values[f.key] = v;
+        });
+        return { errors, values, ignored };
+    }
+    function loadAiFile(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () { document.getElementById('aiImportJson').value = String(reader.result || ''); previewAiImport(); };
+        reader.readAsText(file);
+        input.value = '';
+    }
+    function previewAiImport() {
+        const box = document.getElementById('aiImportPreview'), btn = document.getElementById('aiApplyBtn');
+        pendingAiImport = null; btn.hidden = true;
+        const raw = document.getElementById('aiImportJson').value.trim();
+        if (!raw) { box.innerHTML = '<div class="ai-msg bad">Paste the AI\'s answer first.</div>'; return; }
+        const txt = extractJsonObject(raw);
+        let obj = null;
+        try { obj = txt ? JSON.parse(txt) : null; } catch (e) { obj = null; }
+        if (!obj) { box.innerHTML = '<div class="ai-msg bad">I couldn\'t read that as JSON. Copy the whole code block the AI gave you, from the { to the }.</div>'; return; }
+        const check = validateAiImport(obj);
+        if (check.errors.length) { box.innerHTML = '<div class="ai-msg bad">Nothing was imported: ' + escHtml(check.errors.join('; ')) + '.</div>'; return; }
+        const keys = Object.keys(check.values);
+        if (!keys.length) { box.innerHTML = '<div class="ai-msg bad">The answer had no usable fields.</div>'; return; }
+        let h = '<div class="ai-msg">Tick what you want to apply. Your current value is shown for comparison.</div><div class="ai-table">';
+        AI_FIELDS.forEach(f => {
+            if (!(f.key in check.values)) return;
+            const cur = aiCurrent(f), inc = check.values[f.key];
+            h += '<label class="ai-row"><input type="checkbox" class="aiTick" data-key="' + f.key + '" checked><span class="ai-lbl">' + escHtml((window.QCRP_I18N && QCRP_I18N.lang === 'fr' && QCRP_I18N.aiFr[f.key]) ? QCRP_I18N.aiFr[f.key][0] : f.label) +
+                '</span><span class="ai-now">' + escHtml(aiFmt(f, cur)) + '</span><span class="ai-arrow">→</span><strong class="ai-new">' + escHtml(aiFmt(f, inc)) + '</strong></label>';
+        });
+        h += '</div>';
+        if (typeof obj.notes === 'string' && obj.notes.trim()) h += '<div class="ai-msg note">AI\'s notes: ' + escHtml(obj.notes.slice(0, 400)) + '</div>';
+        if (check.ignored.length) h += '<div class="ai-msg note">Ignored (not part of this calculator): ' + escHtml(check.ignored.slice(0, 12).join(', ')) + '</div>';
+        box.innerHTML = h;
+        pendingAiImport = check.values;
+        btn.hidden = false;
+    }
+    function applyAiImport() {
+        if (!pendingAiImport) { previewAiImport(); return; }
+        const box = document.getElementById('aiImportPreview');
+        const applied = [], skipped = [];
+        const ticks = {};
+        document.querySelectorAll('#aiImportPreview .aiTick').forEach(t => { ticks[t.dataset.key] = t.checked; });
+        AI_FIELDS.forEach(f => {   // calcMode is first in the list, so the spouse sections open before their fields are set
+            if (!(f.key in pendingAiImport) || !ticks[f.key]) return;
+            const el = document.getElementById(f.key);
+            if (!el) return;
+            if (EXP.on && (f.key === 'spendAmount' || f.key === 'spendFrequency')) { skipped.push(f.label); return; }
+            const v = pendingAiImport[f.key];
+            if (f.type === 'bool') el.checked = v; else el.value = v;
+            if (f.type !== 'bool' && String(el.value) !== String(v)) { skipped.push(f.label); return; }
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            applied.push(f.label);
+        });
+        refreshCollapsibleSummaries();
+        pendingAiImport = null;
+        document.getElementById('aiApplyBtn').hidden = true;
+        document.getElementById('aiImportJson').value = '';
+        box.innerHTML = applied.length
+            ? '<div class="ai-msg good">✓ Applied ' + applied.length + ' value' + (applied.length === 1 ? '' : 's') + '. Review them in step 2, adjust anything that\'s off, then calculate.' + (skipped.length ? ' Couldn\'t set: ' + escHtml(skipped.join(', ')) + '.' : '') + '</div>'
+            : '<div class="ai-msg bad">Nothing was ticked, so nothing changed.</div>';
+        showSaveBadge('✓ Personalized — review step 2');
+    }
+
+    function showAiCard() {
+        showStep(1);
+        const sc = document.getElementById('aiShortcut'); if (sc) sc.open = true;
+        setTimeout(function () { const c = document.getElementById('aiPersonalizeCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+    }
+
+// ============================================================
+// ENCRYPTED CLIENT FILES
+// A profile (or all saved profiles) is encrypted in this browser with a
+// passphrase, using AES-256-GCM and a key derived with PBKDF2 (600,000
+// rounds of SHA-256). The passphrase is never stored or sent anywhere.
+// The resulting .onrp file can be emailed, stored in a drive or kept on a
+// phone: without the passphrase it is unreadable, and we cannot recover it.
+// ============================================================
+(function () {
+    'use strict';
+    var FILE_FORMAT = 'onrp-encrypted', BUNDLE_FORMAT = 'onrp-bundle', KDF_ITER = 600000;
+    var AAD = new TextEncoder().encode('onrp-encrypted:1');
+    var unlocked = null; // profiles read from the last opened file
+
+    function $(id) { return document.getElementById(id); }
+    function b64(buf) {
+        var u = new Uint8Array(buf), s = '';
+        for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+        return btoa(s);
+    }
+    function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+    function cryptoOk() { return !!(window.crypto && crypto.subtle && window.isSecureContext !== false); }
+    function say(id, msg, cls) {
+        var el = $(id); if (!el) return;
+        el.className = 'ai-msg' + (cls ? ' ' + cls : '');
+        el.textContent = msg;
+    }
+    function deriveKey(pass, salt, iter) {
+        return crypto.subtle.importKey('raw', new TextEncoder().encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey'])
+            .then(function (base) {
+                return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base,
+                    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+            });
+    }
+    function encryptJson(obj, pass) {
+        var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+        return deriveKey(pass, salt, KDF_ITER).then(function (key) {
+            return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, new TextEncoder().encode(JSON.stringify(obj)));
+        }).then(function (ct) {
+            return { format: FILE_FORMAT, version: 1, cipher: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', iterations: KDF_ITER,
+                     salt: b64(salt), iv: b64(iv), data: b64(ct) };
+        });
+    }
+    function decryptFile(file, pass) {
+        if (!file || file.format !== FILE_FORMAT || file.version !== 1 || !file.salt || !file.iv || !file.data) return Promise.reject(new Error('format'));
+        var iter = Math.min(Math.max(parseInt(file.iterations, 10) || KDF_ITER, 100000), 5000000);
+        return deriveKey(pass, unb64(file.salt), iter).then(function (key) {
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv), additionalData: AAD }, key, unb64(file.data));
+        }).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+    }
+    function safeName(s) {
+        return (s || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'client';
+    }
+    function saveText(name, text) {
+        var blob = new Blob([text], { type: 'application/octet-stream' });
+        var file = null;
+        try { file = new File([blob], name, { type: 'application/octet-stream' }); } catch (e) { /* older browsers */ }
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        return file;
+    }
+
+    // ---- export ----
+    function currentProfileWithResults() {
+        var p = getProfileData();
+        p.results = resultsSummary();
+        return p;
+    }
+    window.vaultExport = function () {
+        if (!cryptoOk()) { say('vaultExportMsg', 'This browser cannot encrypt here. Open the page over https (or from a normal browser) and try again.', 'bad'); return; }
