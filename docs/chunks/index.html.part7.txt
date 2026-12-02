@@ -1,4 +1,4 @@
-[index.html lines 2086-2533; generated piece, edit index.html itself]
+[index.html lines 2086-2536; generated piece, edit index.html itself]
                         <label for="recur6StartAge">Starting At Your Age:</label>
                         <input type="number" id="recur6StartAge" min="18" max="110" placeholder="e.g. 65">
                     </div>
@@ -301,11 +301,14 @@ Look up and return these exact figures:
 - Canadian inflation assumptions: the Bank of Canada's inflation target / the long-run (ultimate) price-increase assumption in the most recent Canada Pension Plan actuarial report (normally 0.02), and the government actuaries' CPI projections for the next one to three years, as a list of decimals in order starting with NEXT year (for example [0.021]; leave the list empty if the near-term projections equal the long-run rate).
 - The interest rate OSFI uses for the first 15 years of its federal LIF/RLIF maximum-withdrawal formula for this year (published in OSFI's annual LIF maximum guidance; it was 0.0349 for 2026). As a check, OSFI's published maximum for a person aged 65 on December 31 of the prior year should be about 6.03% for 2026.
 
+Set "taxYear" to the tax year these figures are for (for example 2027).
+
 Return ONLY a single JSON object inside one fenced code block, formatted exactly like this, with no other text, comments, or explanation inside the code block:
 
 \`\`\`json
 {
   "verifiedDate": "${todayStr}",
+  "taxYear": 2026,
   "fedBpaFull": 16452,
   "fedBpaReduced": 14829,
   "fedBpaPhaseStart": 181440,

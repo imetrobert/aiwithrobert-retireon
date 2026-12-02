@@ -1,4 +1,53 @@
-[index.html lines 7424-7720; generated piece, edit index.html itself]
+[index.html lines 7412-7728; generated piece, edit index.html itself]
+    function say(id, msg, cls) {
+        var el = $(id); if (!el) return;
+        el.className = 'ai-msg' + (cls ? ' ' + cls : '');
+        el.textContent = msg;
+    }
+    function deriveKey(pass, salt, iter) {
+        return crypto.subtle.importKey('raw', new TextEncoder().encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey'])
+            .then(function (base) {
+                return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base,
+                    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+            });
+    }
+    function encryptJson(obj, pass) {
+        var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+        return deriveKey(pass, salt, KDF_ITER).then(function (key) {
+            return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, new TextEncoder().encode(JSON.stringify(obj)));
+        }).then(function (ct) {
+            return { format: FILE_FORMAT, version: 1, cipher: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', iterations: KDF_ITER,
+                     salt: b64(salt), iv: b64(iv), data: b64(ct) };
+        });
+    }
+    function decryptFile(file, pass) {
+        if (!file || file.format !== FILE_FORMAT || file.version !== 1 || !file.salt || !file.iv || !file.data) return Promise.reject(new Error('format'));
+        var iter = Math.min(Math.max(parseInt(file.iterations, 10) || KDF_ITER, 100000), 5000000);
+        return deriveKey(pass, unb64(file.salt), iter).then(function (key) {
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv), additionalData: AAD }, key, unb64(file.data));
+        }).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+    }
+    function safeName(s) {
+        return (s || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'client';
+    }
+    function saveText(name, text) {
+        var blob = new Blob([text], { type: 'application/octet-stream' });
+        var file = null;
+        try { file = new File([blob], name, { type: 'application/octet-stream' }); } catch (e) { /* older browsers */ }
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        return file;
+    }
+
+    // ---- export ----
+    function currentProfileWithResults() {
+        var p = getProfileData();
+        p.results = resultsSummary();
+        return p;
+    }
+    window.vaultExport = function () {
+        if (!cryptoOk()) { say('vaultExportMsg', 'This browser cannot encrypt here. Open the page over https (or from a normal browser) and try again.', 'bad'); return; }
         var scope = ($('vaultScope') || {}).value || 'current';
         var label = ($('vaultLabel').value || '').trim();
         var p1 = $('vaultPass').value, p2 = $('vaultPass2').value;
@@ -266,33 +315,4 @@ try{ if(window.syncPensionType) window.syncPensionType(); }catch(e){}
             else if (n === 1 && s.options.length > 1) s.selectedIndex = 1;
         });
         box.innerHTML = '';
-    };
-    function sideOf(v) {
-        if (v === '__now') {
-            const p = lastExportProfile, r = resultsSummary();
-            return p && r ? { name: 'The plan on screen now', p: p, r: r } : null;
-        }
-        const x = getAllProfiles()[v];
-        return x ? { name: x.name || 'Unnamed scenario', p: x, r: x.results || null } : null;
-    }
-    window.ptCompareSaved = function () {
-        const box = $('ptBoxSaved'), a = sideOf($('ptSavedA').value), b = sideOf($('ptSavedB').value);
-        if (!a || !b) { box.innerHTML = '<p class="note-text">Pick two scenarios.</p>'; return; }
-        const f = x => (x.r ? x.r : null);
-        const lasts = r => r ? (r.depletionAge === null || r.depletionAge === undefined ? 'Yes' : 'Short at ' + r.depletionAge) : 'No results saved';
-        const m = (r, k) => (r && typeof r[k] === 'number' && isFinite(r[k])) ? money(r[k]) : '—';
-        const est = r => (r && typeof r.taxAtDeath === 'number' && isFinite(r.taxAtDeath)) ? money((r.finalPortfolio || 0) - r.taxAtDeath) : '—';
-        const spend = p => money(p.spendAmount) + ' ' + (p.spendFrequency === 'weekly' ? 'a week' : p.spendFrequency === 'yearly' ? 'a year' : 'a month');
-        const rows = [
-            ['Retirement age', String(a.p.targetAge), String(b.p.targetAge)],
-            ['Plan until age', String(a.p.lifeExpectancy), String(b.p.lifeExpectancy)],
-            ['Spending (after tax)', spend(a.p), spend(b.p)],
-            ['Money lasts', lasts(f(a)), lasts(f(b))],
-            ['Total income tax', m(f(a), 'totalTaxesPaid'), m(f(b), 'totalTaxesPaid')],
-            ['Savings left at the end', m(f(a), 'finalPortfolio'), m(f(b), 'finalPortfolio')],
-            ['Tax at death', m(f(a), 'taxAtDeath'), m(f(b), 'taxAtDeath')],
-            ['Left to family after tax', est(f(a)), est(f(b))],
-            ['Saved on', a.r && a.r.savedAt ? a.r.savedAt.slice(0, 10) : '—', b.r && b.r.savedAt ? b.r.savedAt.slice(0, 10) : '—']];
-        finish(box, '<div class="ptbox">' + table(['', escHtml(a.name), escHtml(b.name)], rows, -1) +
-            note('These are the results saved with each scenario, in future dollars when inflation is on, using the tax rules of the day it was saved. If you changed the tax rules since, open the scenario, press Show my plan and save it again.') + '</div>');
     };

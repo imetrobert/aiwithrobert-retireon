@@ -1,4 +1,4 @@
-[index.html lines 2534-2967; generated piece, edit index.html itself]
+[index.html lines 2537-2931; generated piece, edit index.html itself]
             const v = (r.rrifMinRates && r.rrifMinRates[String(a)] !== undefined) ? r.rrifMinRates[String(a)] : '';
             gridHtml += '<div><label style="font-size:11px; margin:0;">Age ' + a + '</label><input type="number" id="ruleRrifMin_' + a + '" step="0.0001" value="' + v + '" style="padding:6px; font-size:13px;"></div>';
         }
@@ -80,7 +80,41 @@
     function updateMainRulesDateLabel() {
         const el = document.getElementById('mainRulesDateLabel');
         if (el) el.innerText = '(rates verified: ' + getTaxRules().verifiedDate + ')';
+        rulesStaleCheck();
     }
+
+    // ---- Stale tax rules banner (2026-12-01): from January 15, warn when the rules in use are
+    // for an earlier tax year than the current one. Rule year = "taxYear" if the imported rules
+    // have it, else the year in verifiedDate. Built-in rules have no taxYear on purpose (an
+    // older import must not inherit the built-in year).
+    function rulesTaxYear(r) {
+        if (r && +r.taxYear > 2000) return +r.taxYear;
+        const m = String((r && r.verifiedDate) || '').match(/(20\d\d)/);
+        return m ? +m[1] : null;
+    }
+    function rulesStaleCheck() {
+        const old = document.getElementById('rulesStaleBanner');
+        if (old) old.remove();
+        const now = new Date(), y = now.getFullYear(), ry = rulesTaxYear(getTaxRules());
+        if (!ry || ry >= y || (now.getMonth() === 0 && now.getDate() < 15)) return;
+        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+        const b = document.createElement('div');
+        b.id = 'rulesStaleBanner';
+        b.setAttribute('role', 'status');
+        b.style.cssText = 'margin:12px 0;padding:12px 14px;border-left:8px solid #B54708;background:#FFFAEB;color:#7A2E0E;border-radius:8px;font-weight:600;line-height:1.45';
+        b.appendChild(document.createTextNode(fr
+            ? 'Les règles fiscales utilisées datent de ' + ry + '. Les montants de ' + y + ' sont publiés : mettez-les à jour pour des résultats exacts (environ 2 minutes). '
+            : 'The tax rules in use are from ' + ry + '. The ' + y + ' figures are out: update them for accurate results (about 2 minutes). '));
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'save-btn'; btn.style.marginTop = '8px';
+        btn.textContent = fr ? 'Mettre à jour les règles' : 'Update the tax rules';
+        btn.onclick = showTaxRulesPanel;
+        b.appendChild(btn);
+        const main = document.querySelector('main.container');
+        if (main) main.insertBefore(b, main.firstChild);
+    }
+    document.addEventListener('DOMContentLoaded', () => setTimeout(rulesStaleCheck, 0));
+    new MutationObserver(() => { if (document.getElementById('rulesStaleBanner')) rulesStaleCheck(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });  // redraw in the new language
 
     // Validates the shape of a pasted rules object before accepting it, so a
     // malformed or incomplete paste can't silently corrupt the tax engine.
@@ -360,76 +394,3 @@
         // currently editing" pointer.
         localStorage.removeItem('onrp_profile_v1');
     };
-
-    // The one-time unlock cannot come before retirement: keep the field at or above the retirement age.
-    function syncUnlockMin(fromChange) {
-        const u = document.getElementById('rlifUnlockAge'); if (!u) return;
-        const ar = document.getElementById('alreadyRetired');
-        const ra = (ar && ar.checked) ? parseFloat(document.getElementById('currentAge').value) : parseFloat(document.getElementById('targetAge').value);
-        const min = Math.max(55, ra || 0);
-        u.min = min;
-        let note = document.getElementById('rlifUnlockMinNote');
-        if (!note) { note = document.createElement('span'); note.id = 'rlifUnlockMinNote'; note.className = 'note-text'; u.insertAdjacentElement('afterend', note); }
-        const v = parseFloat(u.value);
-        if (v < min) { u.value = min; note.textContent = 'Moved up to ' + min + ': unlocking cannot happen before you retire.'; }
-        else if (fromChange !== true) { note.textContent = ''; }
-        else note.textContent = '';
-    }
-    ['rlifUnlockAge', 'targetAge', 'currentAge', 'alreadyRetired'].forEach(id => document.addEventListener('change', e => { if (e.target && e.target.id === id) syncUnlockMin(true); }));
-    document.addEventListener('DOMContentLoaded', () => setTimeout(syncUnlockMin, 0));
-    function populateFormRaw(p) {
-        setTimeout(markAllTouched, 0); setTimeout(syncUnlockMin, 0);
-        document.getElementById('profileName').value = p.name || '';
-        document.getElementById('calcMode').value = p.calcMode || 'single';
-        document.getElementById('currentAge').value = p.currentAge ?? 55;
-        document.getElementById('targetAge').value = p.targetAge ?? 65;
-        document.getElementById('alreadyRetired').checked = !!p.alreadyRetired;
-        toggleAlreadyRetired();
-        document.getElementById('spouseAge').value = p.spouseAge ?? 55;
-        document.getElementById('spendFrequency').value = p.spendFrequency ?? 'monthly';
-        document.getElementById('spendAmount').value = p.spendAmount ?? 4000;
-        updateSpendFrequencyLabel();
-        expLoad(p);
-        oiLoad(p);
-        hsLoad(p);
-
-        document.getElementById('currentRrsp').value = p.currentRrsp ?? 250000;
-        document.getElementById('contribRrsp').value = p.contribRrsp ?? 5000;
-        document.getElementById('currentTfsa').value = p.currentTfsa ?? 70000;
-        document.getElementById('contribTfsa').value = p.contribTfsa ?? 7000;
-        document.getElementById('liraJurisdiction').value = p.liraJurisdiction ?? 'ontario';
-        document.getElementById('liraBalance').value = p.liraBalance ?? 0;
-        document.getElementById('contribLira').value = p.contribLira ?? 0;
-        document.getElementById('fedDcBalance').value = p.fedDcBalance ?? 0;
-        document.getElementById('contribFedDc').value = p.contribFedDc ?? 0;
-        document.getElementById('lifMaxPct').value = p.lifMaxPct ?? '';
-        document.getElementById('rlifUnlockEnabled').checked = p.rlifUnlockEnabled ?? false;
-        document.getElementById('rlifUnlockAge').value = p.rlifUnlockAgeEntered ?? p.rlifUnlockAge ?? 65;
-        document.getElementById('rlifUnlockPct').value = p.rlifUnlockPct ?? 50;
-        document.getElementById('ftqBalance').value = p.ftqBalance ?? 0;
-        document.getElementById('contribFtq').value = p.contribFtq ?? 0;
-        document.getElementById('currentNonReg').value = p.currentNonReg ?? 40000;
-        document.getElementById('contribNonReg').value = p.contribNonReg ?? 0;
-        document.getElementById('nonRegCapitalGainsPct').value = p.nonRegCapitalGainsPct ?? 40;
-        document.getElementById('nonRegYieldPct').value = p.nonRegYieldPct ?? 2;
-        document.getElementById('taxFundingOrder').value = p.taxFundingOrder || 'nonreg';
-        document.getElementById('livesAlone').value = p.livesAlone || 'yes';
-        document.getElementById('tfsaMaxMode').value = p.tfsaMaxMode || 'off';
-        document.getElementById('tfsaClawbackGuard').value = p.tfsaClawbackGuard || 'on';
-        document.getElementById('tfsaSkipLossYears').value = p.tfsaSkipLossYears || 'off';
-        document.getElementById('tfsaRoomNow').value = p.tfsaRoomNow ?? 0;
-        document.getElementById('cgMethod').value = p.cgMethod || 'fixed';
-        document.getElementById('inflationMode').value = p.inflationMode || 'none';
-        document.getElementById('inflationPct').value = p.inflationPct ?? 2.5;
-        document.getElementById('returnBasis').value = p.returnBasis || 'nominal';
-        document.getElementById('showRealDollars').value = p.showRealDollars ? 'today' : 'future';
-        document.getElementById('dbIndexPct').value = p.dbIndexPct ?? 50;
-        document.getElementById('ownPensionAnnual').value = p.ownPensionAnnual ?? 0;
-        document.getElementById('ownPensionStartAge').value = p.ownPensionStartAge ?? 60;
-        document.getElementById('ownPensionIndexPct').value = p.ownPensionIndexPct ?? 50;
-        (function(){ const d=(p.fedDcBalance||0)>0||(p.contribFedDc||0)>0, b=(p.ownPensionAnnual||0)>0; document.getElementById('pensionType').value = d&&b?'both':d?'dc':b?'db':'none'; syncPensionType(); })();
-        toggleInflationFields();
-        setTimeout(updateEventFutureHints, 0);
-        document.getElementById('extraRegAmt').value = p.extraRegAmt ?? 0;
-        document.getElementById('extraRegStartAge').value = p.extraRegStartAge || '';
-        document.getElementById('extraRegEndAge').value = p.extraRegEndAge || '';
