@@ -1,4 +1,60 @@
-[index.html lines 3607-3995; generated piece, edit index.html itself]
+[index.html lines 3590-3954; generated piece, edit index.html itself]
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        const close = mode => { ov.remove(); cb(mode, mode === 'new' ? nameIn.value.trim() || (label + ' (copy)') : null); };
+        card.appendChild(mk('h3', 'Save scenario', 'margin:0 0 8px;'));
+        card.appendChild(mk('p', 'You are working in “' + label + '”. What would you like to do?', 'margin:0 0 12px;'));
+        const b1 = mk('button', 'Overwrite “' + label + '”', 'width:100%;margin:0;'); b1.type = 'button'; b1.className = 'save-btn'; b1.onclick = () => close('overwrite');
+        card.appendChild(b1);
+        card.appendChild(mk('p', 'Replaces the saved copy with what is on screen.', 'margin:4px 0 14px;font-size:13px;color:#64748b;'));
+        card.appendChild(mk('p', 'Name for the new scenario', 'margin:0 0 4px;font-weight:600;'));
+        const nameIn = document.createElement('input'); nameIn.type = 'text'; nameIn.maxLength = 60; nameIn.value = defName || (label + ' (copy)'); nameIn.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px;';
+        card.appendChild(nameIn);
+        const b2 = mk('button', 'Save as a new scenario', 'width:100%;margin:0 0 8px;'); b2.type = 'button'; b2.className = 'save-btn'; b2.onclick = () => close('new');
+        card.appendChild(b2);
+        const b3 = mk('button', 'Cancel', 'width:100%;margin:0;'); b3.type = 'button'; b3.className = 'secondary'; b3.onclick = () => close(null);
+        card.appendChild(b3);
+        ov.appendChild(card); document.body.appendChild(ov);
+    };
+    function saveWithChoice(done) {
+        const lbl = savedScenarioLabel();
+        if (lbl === null) { done(); return; }
+        const typed = (document.getElementById('profileName').value || '').trim();
+        window.askSaveChoice(lbl, (mode, nm) => { if (!mode) return; if (mode === 'new') window.saveDetach(nm); done(); }, typed && typed !== lbl ? typed : '');
+    }
+    function saveProfileAndResults() { saveWithChoice(saveProfileAndResultsNow); }
+    function saveProfileAndResultsNow() {
+        const nameBox = document.getElementById('resultsProfileName');
+        if (nameBox) document.getElementById('profileName').value = nameBox.value.trim();
+        const profile = getProfileData();
+        profile.results = resultsSummary();
+        profile.savedExplicitly = true;
+        profile.explicitSavedMs = Date.now();
+        justSavedId = profile.id;
+        localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
+        const all = getAllProfiles();
+        all[profile.id] = profile;
+        putAllProfiles(all);
+        showSaveBadge('Profile & results saved!');
+        updateSaveStatus();
+    }
+
+    // ---- Cloud copy: optional. Saving always goes to this device first; when the cloud copy is on, every save and rename also updates it.
+    const CLOUD_KEY = 'onrp_cloud_sync';
+    function cloudAvailable() { return !!(window.awrSyncPlan && window.awrCloudReady); }
+    function cloudOn() { try { return cloudAvailable() && localStorage.getItem(CLOUD_KEY) === '1'; } catch (e) { return false; } }
+    function saveScenario() { saveWithChoice(saveScenarioNow); }
+    function saveScenarioNow() {
+        saveProfileAndResultsNow();
+        if (!cloudOn()) return;
+        const cur = getAllProfiles()[justSavedId];
+        if (!cur) return;
+        window.awrSyncPlan(cur).then(function (r) {
+            if (r === 'ok') showSaveBadge('Saved on this device and in the cloud');
+            else if (r === 'fail') showSaveBadge('Saved on this device. Could not reach the cloud, try Sync to cloud later');
+            /* locked: the passphrase panel opened; the device copy is already saved */
+            updateCloudNote();
+        });
+    }
     function updateCloudNote() {
         const n = document.getElementById('cloudSaveNote'); if (!n) return;
         n.textContent = cloudAvailable() ? (cloudOn() ? 'Cloud copy is on: each save also updates your cloud copy.' : 'Saved on this device only. You can turn on a cloud copy from Load scenario in the menu.') : '';
@@ -307,84 +363,4 @@
             else if (r === 'locked') showSaveBadge('Unlock your cloud copies, then delete again');
             else showSaveBadge('Could not reach the cloud. Nothing was deleted');
         });
-    }
-
-    function startNewScenario() {
-        if (!confirm('Start a new blank scenario? Anything unsaved in the current form will be lost — already-saved scenarios stay in "Manage Saved Profiles".')) return;
-        localStorage.removeItem('onrp_profile_v1');
-        location.reload();
-    }
-
-    // ============================================================
-    // SIMULATION ENGINE
-    // ============================================================
-    // Formats a number as "$1,234" with no sign — callers wrap outflow
-    // columns (draws/tax/clawback/spend) in parentheses in the table markup
-    // itself, matching standard accounting convention for money leaving an
-    // account, while balance columns are left as plain positive figures.
-    function fmtNum(n) {
-        return '$' + Math.round(n).toLocaleString();
-    }
-
-    // Frequency helpers: spending target can be entered as a monthly or
-    // weekly figure — everything downstream works off the annualized total
-    // and the number of payout periods per year.
-    function getPeriodsPerYear(p) {
-        return freqMult(p.spendFrequency);
-    }
-    // weekly / monthly / yearly helpers (spending target and expense rows)
-    function freqMult(f) { return f === 'weekly' ? 52 : f === 'yearly' ? 1 : 12; }
-    function freqWord(f) { return f === 'weekly' ? 'week' : f === 'yearly' ? 'year' : 'month'; }
-    function freqShort(f) { return f === 'weekly' ? 'wk' : f === 'yearly' ? 'yr' : 'mo'; }
-    function getAnnualNetNeed(p) {
-        return p.spendAmount * getPeriodsPerYear(p);
-    }
-
-    // Grows a balance for one year given a total amount withdrawn that year,
-    // paid out in equal installments at the START of each payout period
-    // (weekly or monthly) rather than as a single lump sum at the start of
-    // the year. More frequent, smaller withdrawals leave money invested
-    // longer on average, so they earn slightly more growth than one annual
-    // lump withdrawal — this is a closed-form equivalent of looping through
-    // each period individually (verified against a brute-force loop).
-    function growWithPeriodicWithdrawals(balance, annualDraw, yearRate, periodsPerYear) {
-        if (balance <= 0 && annualDraw >= 0) return 0; // empty account: nothing to grow unless money is being added (negative draw)
-        if (1 + yearRate <= 0) return Math.max(0, balance - annualDraw);
-        if (annualDraw === 0) return Math.max(0, balance * (1 + yearRate));
-        const n = periodsPerYear;
-        const g = 1 + yearRate;
-        const rPeriod = Math.pow(g, 1 / n) - 1;
-        const wPeriod = annualDraw / n;
-        if (Math.abs(rPeriod) < 1e-12) return Math.max(0, balance - annualDraw);
-        const ending = g * balance - wPeriod * (1 + rPeriod) * (g - 1) / rPeriod;
-        return Math.max(0, ending);
-    }
-
-    function growAsset(initial, annualContrib, years, rate) {
-        let total = initial;
-        for (let i = 0; i < years; i++) total = (total + annualContrib) * (1 + rate);
-        return total;
-    }
-
-    function pensionAmt(monthlyAmt, startAge, ageNow) {
-        if (ageNow < startAge) return 0;
-        let base = monthlyAmt * 12;
-        // CPP can start between 60 and 70: -0.6%/month before 65, +0.7%/month after.
-        let diffMonths = (Math.max(60, Math.min(70, startAge)) - 65) * 12;
-        let mult = 1;
-        if (startAge < 65) mult = 1 + diffMonths * 0.006;
-        else if (startAge > 65) mult = 1 + diffMonths * 0.007;
-        return base * mult;
-    }
-
-    function oasAmt(monthlyAmt, startAge, ageNow) {
-        if (ageNow < startAge) return 0;
-        let base = monthlyAmt * 12;
-        // OAS can be deferred to 70 at most (36% max increase, 0.6%/month).
-        let diffMonths = (Math.min(70, startAge) - 65) * 12;
-        let mult = 1;
-        if (startAge > 65) mult = 1 + diffMonths * 0.006;
-        // Permanent 10% increase to OAS pension at age 75 and over (since July 2022).
-        if (ageNow >= 75) mult *= 1.10;
-        return base * mult;
     }

@@ -1,4 +1,4 @@
-[index.html lines 2499-2867; generated piece, edit index.html itself]
+[index.html lines 2500-2830; generated piece, edit index.html itself]
 
     function populateTaxRulesForm() {
         const r = getTaxRules();
@@ -132,6 +132,7 @@
 
     function showTaxRulesPanel() {
         populateTaxRulesForm();
+        oneTapRulesRender();
         showStep(6);
     }
 
@@ -150,7 +151,44 @@
         const m = String((r && r.verifiedDate) || '').match(/(20\d\d)/);
         return m ? +m[1] : null;
     }
+    // ---- One-tap rules update (2026-12-02). The yearly draft (Dec 12 and Jan 12, scripts/draft_tax_rules.py)
+    // puts the new official rules into this page once Robert merges it. Rules pasted or edited earlier stay in use
+    // on this device, so this button switches back to the built-in rules. Active from Dec 12 to Mar 31, and only
+    // when the built-in rules are newer than the ones in use. No network call: the rules are already in the page.
+    const ONE_TAP_KEY = 'onrp_tax_rules_v1';
+    function rulesUpdateWindow(d) { const m = d.getMonth(); return (m === 11 && d.getDate() >= 12) || m <= 2; }
+    function oneTapRulesState(today) {
+        const def = getDefaultTaxRules(), saved = !!localStorage.getItem(ONE_TAP_KEY), cur = getTaxRules();
+        const newer = saved && String(def.verifiedDate || '') > String(cur.verifiedDate || '');
+        return { saved: saved, newer: newer, inWindow: rulesUpdateWindow(today || new Date()), def: def.verifiedDate, cur: cur.verifiedDate,
+                 active: newer && rulesUpdateWindow(today || new Date()) };
+    }
+    function oneTapRulesRender() {
+        const box = document.getElementById('oneTapRules');
+        if (!box) return;
+        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0, st = oneTapRulesState();
+        let msg;
+        if (!st.saved) msg = fr ? 'Vous utilisez déjà les règles officielles intégrées au planificateur (datées du <span style="white-space:nowrap">' + st.def + '</span>). Rien à faire.'
+                                : 'You already use the official rules built into the planner (dated <span style="white-space:nowrap">' + st.def + '</span>). Nothing to do.';
+        else if (st.active) msg = fr ? 'De nouvelles règles officielles sont intégrées (datées du <span style="white-space:nowrap">' + st.def + '</span>). Vos règles sur cet appareil datent du <span style="white-space:nowrap">' + st.cur + '</span>. Touchez le bouton pour passer aux nouvelles.'
+                                     : 'Newer official rules are built in (dated <span style="white-space:nowrap">' + st.def + '</span>). The rules on this device are dated <span style="white-space:nowrap">' + st.cur + '</span>. Tap the button to switch to the new ones.';
+        else if (st.newer) msg = fr ? 'Des règles plus récentes sont intégrées (datées du <span style="white-space:nowrap">' + st.def + '</span>). Le bouton s’active du 12 décembre au 31 mars; vous pouvez aussi utiliser « Rétablir les valeurs par défaut » plus bas.'
+                                    : 'Newer rules are built in (dated <span style="white-space:nowrap">' + st.def + '</span>). The button is active from December 12 to March 31; you can also use the reset to defaults further down.';
+        else msg = fr ? 'Vos règles sur cet appareil (datées du <span style="white-space:nowrap">' + st.cur + '</span>) sont aussi récentes que celles intégrées (<span style="white-space:nowrap">' + st.def + '</span>). Les règles de la nouvelle année sont ajoutées après leur publication par les gouvernements (vérification le 12 décembre et le 12 janvier).'
+                      : 'The rules on this device (dated <span style="white-space:nowrap">' + st.cur + '</span>) are as new as the built-in ones (<span style="white-space:nowrap">' + st.def + '</span>). The new year\'s rules are added after the governments publish them (checked December 12 and January 12).';
+        box.innerHTML = '<h4>' + (fr ? 'Mettre à jour en une touche' : 'Update in one tap') + '</h4>' +
+            '<p class="note-text" id="oneTapMsg" style="margin:0 0 10px">' + msg + '</p>' +
+            '<button type="button" class="save-btn" id="oneTapBtn" onclick="oneTapRulesApply()"' + (st.active ? '' : ' disabled style="opacity:.5;cursor:default"') + '>' +
+            (fr ? 'Utiliser les règles officielles les plus récentes' : 'Use the newest official rules') + '</button>' +
+            '<p class="note-text" style="margin:10px 0 0;font-size:12px">' + (fr ? 'Ou, en tout temps, utilisez le copier-coller avec une IA ci-dessous.' : 'Or, at any time, use the copy and paste with an AI below.') + '</p>';
+    }
+    function oneTapRulesApply() {
+        if (!oneTapRulesState().active) return;
+        resetTaxRulesToDefault();
+        oneTapRulesRender();
+    }
     function rulesStaleCheck() {
+        oneTapRulesRender();
         const old = document.getElementById('rulesStaleBanner');
         if (old) old.remove();
         const now = new Date(), y = now.getFullYear(), ry = rulesTaxYear(getTaxRules());
@@ -292,79 +330,3 @@
         if (taxableIncome <= r.fedBpaPhaseStart) bpa = r.fedBpaFull;
         else if (taxableIncome >= r.fedBpaPhaseEnd) bpa = r.fedBpaReduced;
         else {
-            const frac = (taxableIncome - r.fedBpaPhaseStart) / (r.fedBpaPhaseEnd - r.fedBpaPhaseStart);
-            bpa = r.fedBpaFull - frac * (r.fedBpaFull - r.fedBpaReduced);
-        }
-        return bpa * r.fedCreditRate;
-    }
-
-    function fedAgeCredit(taxableIncome, age, r) {
-        if (age < 65) return 0;
-        let amt = r.fedAgeAmountMax;
-        if (taxableIncome > r.fedAgeAmountThreshold) {
-            amt = Math.max(0, amt - (taxableIncome - r.fedAgeAmountThreshold) * r.fedAgeAmountReductionRate);
-        }
-        return amt * r.fedCreditRate;
-    }
-
-    function fedPensionCredit(pensionEligibleIncome, r) {
-        return Math.min(r.fedPensionAmountMax, Math.max(0, pensionEligibleIncome)) * r.fedCreditRate;
-    }
-
-    // Ontario non-refundable credits for seniors (form ON428): age amount (65+, reduced by 15% of net
-    // income above the threshold, each person on their own income) and pension income amount
-    // (registered pension at any age; LIF/RRIF-type income only from 65 - the caller passes the
-    // eligible amount). Both are multiplied by the Ontario credit rate (lowest bracket, 5.05%).
-    function onSeniorCredits(taxableIncome, age, pensionEligibleIncome, rules) {
-        const ageAmt = rules.onAgeAmount ?? 6342;
-        const penAmt = rules.onPensionIncomeAmount ?? 1796;
-        const threshold = rules.onSeniorReductionThreshold ?? 47210;
-        const redRate = rules.onSeniorReductionRate ?? 0.15;
-        let base = 0;
-        if (age >= 65) base += Math.max(0, ageAmt - Math.max(0, taxableIncome - threshold) * redRate);
-        base += Math.min(penAmt, Math.max(0, pensionEligibleIncome));
-        return base * rules.onCreditRate;
-    }
-
-    // Ontario Health Premium (statutory bands, not indexed): 0 up to $20,000; then steps to $750 at
-    // $72,600+ and $900 at $200,600+. Paid on top of Ontario tax; no credit offsets it.
-    function onHealthPremium(ti) {
-        if (ti <= 20000) return 0;
-        if (ti <= 25000) return Math.min(300, 0.06 * (ti - 20000));
-        if (ti <= 36000) return 300;
-        if (ti <= 38500) return Math.min(450, 300 + 0.06 * (ti - 36000));
-        if (ti <= 48000) return 450;
-        if (ti <= 48600) return Math.min(600, 450 + 0.25 * (ti - 48000));
-        if (ti <= 72000) return 600;
-        if (ti <= 72600) return Math.min(750, 600 + 0.25 * (ti - 72000));
-        if (ti <= 200000) return 750;
-        if (ti <= 200600) return Math.min(900, 750 + 0.25 * (ti - 200000));
-        return 900;
-    }
-
-    function calculateTax(taxableIncome, age, pensionEligibleIncome, rules, opts) {
-        taxableIncome = Math.max(0, taxableIncome);
-        let fedTaxGross = bracketTax(taxableIncome, rules.fedBrackets);
-        let fedCredits = fedBpaCredit(taxableIncome, rules) + fedAgeCredit(taxableIncome, age, rules) + fedPensionCredit(pensionEligibleIncome, rules);
-        // There is no Quebec abatement in Ontario: federal tax is payable in full.
-        let fedTaxNet = Math.max(0, fedTaxGross - fedCredits);
-
-        let onTaxGross = bracketTax(taxableIncome, rules.onBrackets);
-        let onBpaCr = rules.onBpa * rules.onCreditRate;
-        let onSenior = onSeniorCredits(taxableIncome, age, pensionEligibleIncome, rules);
-        let onBasic = Math.max(0, onTaxGross - onBpaCr - onSenior - (rules.onExtraCreditsAnnual || 0));
-        // Ontario tax reduction (low income), then the two surtax tiers on what is left.
-        const redBase = rules.onTaxReductionBasic ?? 300;
-        const onReduction = Math.min(onBasic, Math.max(0, 2 * redBase - onBasic));
-        const onNet = onBasic - onReduction;
-        const surtax = (rules.onSurtaxRate1 ?? 0.20) * Math.max(0, onNet - (rules.onSurtaxThreshold1 ?? 5818))
-                     + (rules.onSurtaxRate2 ?? 0.36) * Math.max(0, onNet - (rules.onSurtaxThreshold2 ?? 7446));
-        const onTaxNet = onNet + surtax + onHealthPremium(taxableIncome);
-
-        return { fedTax: fedTaxNet, onTax: onTaxNet, totalTax: fedTaxNet + onTaxNet };
-    }
-
-    // Approximates the household's marginal tax rate at a given income level
-    // by comparing tax on that income vs. $1,000 more. Used only to gross up
-    // a top-up withdrawal (see the "second-pass top-up" below) so the tax
-    // the top-up itself generates doesn't reopen the gap it's meant to close.

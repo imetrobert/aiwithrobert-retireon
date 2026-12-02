@@ -1,4 +1,84 @@
-[index.html lines 3996-4373; generated piece, edit index.html itself]
+[index.html lines 3955-4353; generated piece, edit index.html itself]
+
+    function startNewScenario() {
+        if (!confirm('Start a new blank scenario? Anything unsaved in the current form will be lost — already-saved scenarios stay in "Manage Saved Profiles".')) return;
+        localStorage.removeItem('onrp_profile_v1');
+        location.reload();
+    }
+
+    // ============================================================
+    // SIMULATION ENGINE
+    // ============================================================
+    // Formats a number as "$1,234" with no sign — callers wrap outflow
+    // columns (draws/tax/clawback/spend) in parentheses in the table markup
+    // itself, matching standard accounting convention for money leaving an
+    // account, while balance columns are left as plain positive figures.
+    function fmtNum(n) {
+        return '$' + Math.round(n).toLocaleString();
+    }
+
+    // Frequency helpers: spending target can be entered as a monthly or
+    // weekly figure — everything downstream works off the annualized total
+    // and the number of payout periods per year.
+    function getPeriodsPerYear(p) {
+        return freqMult(p.spendFrequency);
+    }
+    // weekly / monthly / yearly helpers (spending target and expense rows)
+    function freqMult(f) { return f === 'weekly' ? 52 : f === 'yearly' ? 1 : 12; }
+    function freqWord(f) { return f === 'weekly' ? 'week' : f === 'yearly' ? 'year' : 'month'; }
+    function freqShort(f) { return f === 'weekly' ? 'wk' : f === 'yearly' ? 'yr' : 'mo'; }
+    function getAnnualNetNeed(p) {
+        return p.spendAmount * getPeriodsPerYear(p);
+    }
+
+    // Grows a balance for one year given a total amount withdrawn that year,
+    // paid out in equal installments at the START of each payout period
+    // (weekly or monthly) rather than as a single lump sum at the start of
+    // the year. More frequent, smaller withdrawals leave money invested
+    // longer on average, so they earn slightly more growth than one annual
+    // lump withdrawal — this is a closed-form equivalent of looping through
+    // each period individually (verified against a brute-force loop).
+    function growWithPeriodicWithdrawals(balance, annualDraw, yearRate, periodsPerYear) {
+        if (balance <= 0 && annualDraw >= 0) return 0; // empty account: nothing to grow unless money is being added (negative draw)
+        if (1 + yearRate <= 0) return Math.max(0, balance - annualDraw);
+        if (annualDraw === 0) return Math.max(0, balance * (1 + yearRate));
+        const n = periodsPerYear;
+        const g = 1 + yearRate;
+        const rPeriod = Math.pow(g, 1 / n) - 1;
+        const wPeriod = annualDraw / n;
+        if (Math.abs(rPeriod) < 1e-12) return Math.max(0, balance - annualDraw);
+        const ending = g * balance - wPeriod * (1 + rPeriod) * (g - 1) / rPeriod;
+        return Math.max(0, ending);
+    }
+
+    function growAsset(initial, annualContrib, years, rate) {
+        let total = initial;
+        for (let i = 0; i < years; i++) total = (total + annualContrib) * (1 + rate);
+        return total;
+    }
+
+    function pensionAmt(monthlyAmt, startAge, ageNow) {
+        if (ageNow < startAge) return 0;
+        let base = monthlyAmt * 12;
+        // CPP can start between 60 and 70: -0.6%/month before 65, +0.7%/month after.
+        let diffMonths = (Math.max(60, Math.min(70, startAge)) - 65) * 12;
+        let mult = 1;
+        if (startAge < 65) mult = 1 + diffMonths * 0.006;
+        else if (startAge > 65) mult = 1 + diffMonths * 0.007;
+        return base * mult;
+    }
+
+    function oasAmt(monthlyAmt, startAge, ageNow) {
+        if (ageNow < startAge) return 0;
+        let base = monthlyAmt * 12;
+        // OAS can be deferred to 70 at most (36% max increase, 0.6%/month).
+        let diffMonths = (Math.min(70, startAge) - 65) * 12;
+        let mult = 1;
+        if (startAge > 65) mult = 1 + diffMonths * 0.006;
+        // Permanent 10% increase to OAS pension at age 75 and over (since July 2022).
+        if (ageNow >= 75) mult *= 1.10;
+        return base * mult;
+    }
 
     // ============================================================
     // INFLATION: spending is entered in TODAY'S dollars and grows with
@@ -318,62 +398,3 @@
         let preRate = p.returnPre / 100;
         if (realBasis) preRate = (1 + preRate) * (yearsToRet > 0 ? Math.pow(inflationIndex(p, yearsToRet, taxRulesBase), 1 / yearsToRet) : (1 + inflationRateForYear(p, 1, taxRulesBase))) - 1;
         const periodsPerYear = getPeriodsPerYear(p);
-
-        const rrspFuture = growAsset(p.currentRrsp, p.contribRrsp, yearsToRet, preRate);
-        const tfsaFuture = growAsset(p.currentTfsa, p.contribTfsa, yearsToRet, preRate);
-        // The federal DC pension is its own entry and is always a FEDERAL locked-in pool;
-        // the LIRA balance follows the chosen jurisdiction. simLira below is the total of
-        // both (so reporting is unchanged) and simFedDc is the federal part of it.
-        const fedDcFuture = growAsset(p.fedDcBalance || 0, p.contribFedDc || 0, yearsToRet, preRate);
-        const liraFuture = growAsset(p.liraBalance || 0, p.contribLira || 0, yearsToRet, preRate) + fedDcFuture;
-        const ftqFuture = growAsset(p.ftqBalance, p.contribFtq, yearsToRet, preRate);
-        const nonRegFuture = growAsset(p.currentNonReg, p.contribNonReg, yearsToRet, preRate);
-        const spouseTfsaFuture = p.calcMode === 'couple' ? growAsset(p.spouseTfsa, p.spouseContribTfsa, yearsToRet, preRate) : 0;
-
-        const annualNetNeed = getAnnualNetNeed(p);
-
-        // DB pension setup: the pension only starts once your spouse actually
-        // retires from HER own job, which may be a different age/year than
-        // yours. Previously this assumed she retired the same calendar year
-        // as you and applied the 65+ CPP-coordination reduction as a single
-        // static check at that instant — both are now evaluated per-year
-        // against her own age track inside the loop below.
-        let baseAnnualDb = 0;
-        const spouseRetAge = p.spouseRetirementAge || p.targetAge;
-        if (p.calcMode === 'couple' && p.spouseDbStartYear && p.spouseDbSalary > 0) {
-            const spouseRetirementYear = currentYear + Math.max(0, spouseRetAge - p.spouseAge);
-            const totalServiceYears = Math.max(0, Math.min(40, spouseRetirementYear - p.spouseDbStartYear));
-            baseAnnualDb = 0.02 * totalServiceYears * p.spouseDbSalary;
-        }
-
-        let simRrsp = rrspFuture, simLira = liraFuture, simNonReg = nonRegFuture, simFtq = ftqFuture;
-        let simTfsa = tfsaFuture + spouseTfsaFuture;
-        let simFedDc = fedDcFuture; // the federal DC DC (federal) part of simLira
-        let simRlifUnlocked = 0; // receives the tax-free 50% transfer out of a federal LIRA/LIF
-        let rlifTransferDone = false, rlifTransferAge = null, rlifTransferAmount = 0;
-
-        let cgRatio = (p.nonRegCapitalGainsPct / 100) * 0.50;
-        // Capital gains are TRACKED: the account starts with the unrealized-gain share you
-        // entered (so cost base = balance x (1 - gain%)), the cost base only rises when you
-        // add money or reinvest taxed income, and each sale realizes the CURRENT gain share
-        // (1 - cost base / balance). Gains therefore keep growing as the account grows.
-        const cgTracked = (p.cgMethod || 'tracked') === 'tracked';
-        let nonRegACB = Math.min(nonRegFuture, p.currentNonReg * (1 - p.nonRegCapitalGainsPct / 100) + (p.contribNonReg || 0) * yearsToRet);
-        let totalTaxesPaidToday = 0;
-        let depletionAge = null, totalTaxesPaid = 0, totalClawback = 0, totalWithholdingTax = 0, totalPortfolioRemaining = 0;
-        let eventLog = [];
-        // TFSA contribution room for surplus reinvestment: starts empty,
-        // gains the annual limit each year (2026: $7,000, held flat in
-        // today's dollars) plus last year's TFSA withdrawals (re-added the
-        // following January). Surplus beyond room goes to non-registered.
-        const TFSA_ANNUAL_LIMIT = 7000;
-        // TFSA room at retirement = the room you enter (default 0: your TFSA is assumed already
-        // maxed when you retire). From then on each year adds that year's new allowance,
-        // estimated as $7,000 indexed to inflation and rounded to $500 (x2 for a couple).
-        const tfsaPersons = p.calcMode === 'couple' ? 2 : 1;
-        const tfsaLimitAtAge = (age) => (inflOn ? Math.round(TFSA_ANNUAL_LIMIT * idxAtAge(age) / 500) * 500 : TFSA_ANNUAL_LIMIT) * tfsaPersons;
-        let tfsaRoom = Math.max(0, p.tfsaRoomNow || 0), lastTfsaDraw = 0;
-        let gisPrevInc = null; // last year's income without OAS (GIS test)
-        let lastStandardTaxable = 0, lastOasGross = 0; // final-year income, used to stack the tax-at-death on top
-        let scheduleRows = [];
-        const yearReturns = [];   // the market return drawn for each year of this run (used by the Monte Carlo run summary)

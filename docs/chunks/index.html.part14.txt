@@ -1,4 +1,63 @@
-[index.html lines 4727-5068; generated piece, edit index.html itself]
+[index.html lines 4707-5043; generated piece, edit index.html itself]
+            const whtNow = () => calcWithholdingTax(Math.max(0, rrspDraw - (whtMinApplies ? forcedRrsp : 0)), taxRules)
+                + calcWithholdingTax(Math.max(0, rlifUnlockedDraw - ((whtMinApplies && !rlifTransferThisYear) ? forcedRlifUnlocked : 0)), taxRules)
+                + calcWithholdingTax(Math.max(0, liraDraw - (whtLifMinApplies ? forcedLira : 0)), taxRules)
+                + calcWithholdingTax(ftqDraw, taxRules);
+            const whtParts = () => ({
+                whtRrsp: calcWithholdingTax(Math.max(0, rrspDraw - (whtMinApplies ? forcedRrsp : 0)), taxRules),
+                whtRlif: calcWithholdingTax(Math.max(0, rlifUnlockedDraw - ((whtMinApplies && !rlifTransferThisYear) ? forcedRlifUnlocked : 0)), taxRules),
+                whtLira: calcWithholdingTax(Math.max(0, liraDraw - (whtLifMinApplies ? forcedLira : 0)), taxRules),
+                whtFtq: calcWithholdingTax(ftqDraw, taxRules)
+            });
+            let withholdingTax = whtNow();
+            let whtP = whtParts();
+
+            // standardTaxable is for the TAX calculation only (correctly using
+            // just the taxable gain portion of the non-reg draw, not the full
+            // cash amount).
+            // Yearly taxable income thrown off by the non-registered account (interest,
+            // dividends, distributions), taxed whether or not anything is withdrawn.
+            const nonRegYieldIncome = nonRegBalanceAtStartOfYear * ((p.nonRegYieldPct ?? 2) / 100);
+            let standardTaxable = rrspDraw + rlifUnlockedDraw + liraDraw + taxableNonRegGenerated + ftqDraw + totalPublicPens + nonRegYieldIncome;
+
+            // Pension income amount eligibility: registered pension plan (RPP) annuities qualify at
+            // any age; LIF and RRIF-type payments (incl. the
+            // RLIF-unlocked pool) only qualify once 65+. RRIF withdrawals (including the unlocked-via-RLIF pool,
+            // which is now a regular RRIF for tax purposes) only qualify once
+            // you're 65+ — one real trade-off of unlocking before 65.
+            let pensionEligibleIncome = annualDb + (currentAgeSim >= 65 ? (liraDraw + rrspDraw + rlifUnlockedDraw) : 0);
+            let personCount = p.calcMode === 'couple' ? 2 : 1;
+            // Tax + OAS clawback for a given household taxable income.
+            // - Clawback is tested on each person's NET income (before the
+            //   repayment deduction), then the repayment is DEDUCTED from
+            //   taxable income (CRA line 31400).
+            // - Couple mode: income is split 50/50 between two taxpayers
+            //   (pension income splitting), each taxed on their own half
+            //   with their own age and credits; Ontario's senior credits
+            //   are tested against combined family income.
+            const splitAdj = (p.hhTaxAdj && p.hhTaxAdj[yr]) || 0;   // household pension income splitting: income moved to (+) or from (-) this person
+            const taxAndClawback = (stdTaxableRaw) => {
+                const stdTaxable = stdTaxableRaw + splitAdj;
+                const perPersonOas = oasIncGross / personCount;
+                const clawbackPerPerson = Math.max(0, Math.min(perPersonOas, (stdTaxable / personCount - taxRules.oasClawbackThreshold) * taxRules.oasClawbackRate));
+                const clawback = clawbackPerPerson * personCount;
+                const taxableAfter = Math.max(0, stdTaxable - clawback);
+                let tax;
+                if (personCount === 2) {
+                    const half = taxableAfter / 2, peHalf = pensionEligibleIncome / 2;
+                    const t1 = calculateTax(half, currentAgeSim, peHalf, taxRules, { alone: false, familyIncome: taxableAfter, famShare: 0.5 });
+                    const t2 = calculateTax(half, spouseAgeSim !== null ? spouseAgeSim : currentAgeSim, peHalf, taxRules, { alone: false, familyIncome: taxableAfter, famShare: 0.5 });
+                    tax = { fedTax: t1.fedTax + t2.fedTax, onTax: t1.onTax + t2.onTax, totalTax: t1.totalTax + t2.totalTax };
+                } else {
+                    tax = calculateTax(taxableAfter, currentAgeSim, Math.max(0, pensionEligibleIncome + splitAdj), taxRules, { alone: p.livesAlone !== 'no' });
+                }
+                return { tax, clawback };
+            };
+            let tcResult = taxAndClawback(standardTaxable);
+            let taxResult = tcResult.tax;
+            let taxPaid = taxResult.totalTax;
+            let yearClawback = tcResult.clawback;
+            let oasIncNet = oasIncGross - yearClawback;
 
             // combinedTargetThisYear = regular living expenses + any lump-sum
             // event cost. Comparing against this (not just annualNetNeed)
@@ -277,67 +336,3 @@
         const verdict = { rough: 'a rougher-than-typical market', typical: 'a typical market', lucky: 'a luckier-than-typical market' }[kind];
         const startNote = firstAvg < assumed - 0.03 ? 'A weak start hurts most: you are drawing money while prices are down.'
             : (firstAvg > assumed + 0.03 ? 'A strong start helps most: early gains keep compounding for decades.' : '');
-        const chip = (label, val, extra) => '<div class="mc-chip"><span class="mc-l">' + label + '</span><b>' + val + '</b>' + (extra || '') + '</div>';
-        return '<div class="mc-run mc-' + kind + '">' +
-            '<div class="mc-run-top"><span class="mc-tag">Scenario <b>' + (mcRerunN + 1) + '</b></span>' +
-            '<span class="mc-run-title">This run:</span> <b class="mc-verdict">' + verdict + '</b></div>' +
-            '<div class="mc-chips">' +
-            chip('Average yearly return', pc(mean(yrs)), '<span class="mc-s"><span>you assumed</span> <b>' + pc(assumed).replace('+', '') + '</b></span>') +
-            chip('Worst year', pc(worst.r), '<span class="mc-s"><span>at age</span> <b>' + worst.age + '</b></span>') +
-            chip('Best year', pc(best.r), '<span class="mc-s"><span>at age</span> <b>' + best.age + '</b></span>') +
-            chip('First 5 years', pc(firstAvg), '<span class="mc-s"><span>average a year</span></span>') +
-            '</div>' +
-            (startNote ? '<p class="mc-note">' + startNote + '</p>' : '') +
-            '<p class="mc-foot"><span>This run ended with more savings than</span> <b>' + rank + '%</b> <span>of the</span> <b>' + finals.length + '</b> <span>simulated markets.</span> ' +
-            '<span>Every figure below (tax and savings left) comes from this one run.</span></p>' +
-            '<button type="button" class="save-btn mc-rerun" onclick="mcRerun()">Re-run another scenario</button>' +
-            '<span class="mc-hint">Draws a new random set of markets and recalculates.</span>' +
-            '</div>';
-    }
-    function mcRerun() { mcRerunN++; mcSeedShift++; calculateRetirementPlan(); }
-
-    function runMonteCarlo(p, cppAge, oasAge, taxRules, trials, collect) {
-        let successCount = 0, depletionAges = [], finalPortfolios = [], taxTotals = [];
-        const mcProfile = Object.assign({}, p, { returnModel: 'montecarlo' });
-        for (let t = 0; t < trials; t++) {
-            const sim = runSimulation(mcProfile, cppAge, oasAge, taxRules);
-            if (sim.depletionAge === null) successCount++;
-            else depletionAges.push(sim.depletionAge);
-            finalPortfolios.push(sim.finalPortfolio);
-            if (collect) collect.push(sim.finalPortfolio);
-            taxTotals.push(sim.totalTaxesPaid);
-        }
-        finalPortfolios.sort((a, b) => a - b);
-        depletionAges.sort((a, b) => a - b);
-        function pct(arr, frac) { if (!arr.length) return null; return arr[Math.floor(frac * (arr.length - 1))]; }
-        const avgTax = taxTotals.reduce((a, b) => a + b, 0) / (taxTotals.length || 1);
-        return {
-            trials,
-            successRate: successCount / trials,
-            medianDepletionAge: pct(depletionAges, 0.5),
-            p10Portfolio: pct(finalPortfolios, 0.10),
-            p50Portfolio: pct(finalPortfolios, 0.50),
-            p90Portfolio: pct(finalPortfolios, 0.90),
-            avgTotalTaxesPaid: avgTax
-        };
-    }
-
-    // living with others but planning just for me: only my % of each life event counts (household plans are split elsewhere: hhShareEvents)
-    function evMine(p, list) {
-        const arr = list || [];
-        if (p.hhRole || p.calcMode === 'couple' || p.livesAlone !== 'no') return arr;
-        return arr.map(e => { const v = parseFloat(e && e.pct); return (e && isFinite(v) && v >= 0 && v < 100) ? Object.assign({}, e, { amount: e.amount * v / 100, _full: e.amount, _share: v }) : e; });
-    }
-    function calculateRetirementPlanCore() {
-        const p = hhActiveProfile || getProfileData();
-        const taxRules = getTaxRules();
-        saveProfileProgress();
-
-        const __ch = hhChooseAges(p, taxRules);
-        let chosenCppAge = __ch.q, chosenOasAge = __ch.o, optimizationMessage = __ch.msg;
-
-        const finalRun = withRepeatableRandom(p.mcRepeatable && p.returnModel === 'montecarlo', () => runSimulation(p, chosenCppAge, chosenOasAge, taxRules, true));
-        lastFinalRun = finalRun;
-        lastExportProfile = p;
-        lastAuditMeta = { optimizerMode: p.optimizerMode, chosenCppAge: chosenCppAge, chosenOasAge: chosenOasAge, monteCarlo: null };
-        showStep(4);

@@ -1,4 +1,4 @@
-[index.html lines 1241-1547; generated piece, edit index.html itself]
+[index.html lines 1241-1548; generated piece, edit index.html itself]
 
             <details class="fold"><summary>Technical details and assumptions</summary><div class="fold-body">
                 <div id="optimizerReportBanner"></div>
@@ -102,6 +102,7 @@
                 This page never connects to the CRA or the Ontario government, so it can't fetch live rates itself. Rates below are dated <strong id="rulesVerifiedDateLabel"></strong>.
             </div>
 
+            <div class="tax-rules-box" id="oneTapRules" style="border: 2px solid var(--accent); margin-bottom: 14px;"></div>
             <div class="tax-rules-box" style="border: 2px solid var(--accent);">
                 <h4>🔄 Update via Paste (once a year, ~2 minutes)</h4>
                 <ol style="font-size:12px; line-height:1.7; padding-left:18px; margin-top:0;">

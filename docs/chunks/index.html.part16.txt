@@ -1,4 +1,52 @@
-[index.html lines 5327-5542; generated piece, edit index.html itself]
+[index.html lines 5318-5541; generated piece, edit index.html itself]
+
+        document.getElementById('summaryOutput').innerHTML = summaryHtml;
+        renderResultsUi(finalRun, p, taxRules, chosenCppAge, chosenOasAge);
+    }
+
+    // ============================================================
+    // EXPORT: CSV (raw numbers, spreadsheet-friendly) and PDF (via the
+    // browser's native print sheet — no external library needed, and it
+    // works fully offline on a phone).
+    // ============================================================
+    // level 'summary' = the schedule as it has always been exported;
+    // level 'purposes' = the same rows with each withdrawal split into Income / Event / Tax / Transfer.
+    // Returns the CSV text, or null if nothing has been calculated yet.
+    function buildScheduleCsv(level) {
+        if (!lastFinalRun || !lastExportProfile) return null;
+        const detailed = level === 'purposes';
+        const p = lastExportProfile;
+        const showRlifCols = !!p.rlifUnlockEnabled;
+
+        let headers = ['Age', 'Monthly Spend (after inflation)', 'Event Name(s)', 'Event Lump Sum', 'Event Lump Sum (today\'s dollars)', 'Post-Ret Return %', 'RRSP Draw', 'RRSP Balance'];
+        if (showRlifCols) headers = headers.concat(['RLIF Transfer', 'Unlocked RRIF Draw', 'Unlocked RRIF Balance']);
+        headers = headers.concat([
+            'LIRA/LIF Draw', 'LIRA/LIF Balance', 'Non-Reg Draw', 'Non-Reg Balance',
+            'FTQ Draw', 'FTQ Balance', 'TFSA Draw', 'TFSA Balance', 'TFSA Contribution',
+            'CPP Income', 'OAS (gross)', 'Employer Pension', 'Other Income', 'OAS Clawback', 'Estimated Tax',
+            'Withholding Tax (info only - already inside Estimated Tax)', 'Reinvested', 'Net Spend'
+        ]);
+
+        // Outflow columns are written as negative numbers (not parentheses)
+        // so a spreadsheet can sum them correctly — mirrors the on-screen
+        // parentheses convention in a format Excel/Numbers can actually use.
+        // Withholding Tax is left POSITIVE and un-negated since it's an
+        // informational cash-flow-timing note, not an additional outflow —
+        // it's already part of Estimated Tax, so summing it in would double-count.
+        const rows = scaleRowsForDisplay(lastFinalRun.scheduleRows, lastExportProfile.showRealDollars).map(r => {
+            const csvEscape = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+            let row = [r.age, Math.round((r.targetSpend ?? getAnnualNetNeed(p)) / 12), csvEscape((r.eventNamesThisYear || []).join('; ')), Math.round(r.eventTotalThisYear || 0), Math.round((r.eventDetailsThisYear || []).reduce((a, e) => a + e.today, 0)), (r.rate * 100).toFixed(2), -Math.round(r.rrspDraw), Math.round(r.simRrsp)];
+            if (showRlifCols) row = row.concat([Math.round(r.rlifTransferThisYear), -Math.round(r.rlifUnlockedDraw), Math.round(r.simRlifUnlocked)]);
+            row = row.concat([
+                -Math.round(r.liraDraw), Math.round(r.simLira),
+                -Math.round(r.nonRegDraw), Math.round(r.simNonReg),
+                -Math.round(r.ftqDraw), Math.round(r.simFtq),
+                -Math.round(r.tfsaDraw), Math.round(r.simTfsa), Math.round(r.tfsaContribution || 0),
+                Math.round(r.cppInc), Math.round(r.oasIncGross), Math.round(r.pensionInc || 0), Math.round(r.otherInc || 0), -Math.round(r.clawback),
+                -Math.round(r.taxPaid), Math.round(r.withholdingTax), Math.round(r.reinvested), -Math.round(r.actualNetTakeHome)
+            ]);
+            return { row: row, r: r };
+        });
 
         let outHeaders = headers;
         const outRows = rows.map(x => x.row);
@@ -174,44 +222,4 @@
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         showSaveBadge('Audit file downloaded!');
-    }
-
-    // ---- Compare "extra registered withdrawals" levels on the current plan ----
-    function compareExtraWithdrawals() {
-        const box = document.getElementById('estateCompareBox');
-        if (!lastExportProfile || !lastAuditMeta) { box.innerHTML = '<p class="note-text">Calculate a plan first.</p>'; return; }
-        const p = lastExportProfile;
-        const rules = getTaxRules();
-        const cppAge = lastAuditMeta.chosenCppAge, oasAge = lastAuditMeta.chosenOasAge;
-        const start = p.extraRegStartAge > 0 ? p.extraRegStartAge : p.targetAge;
-        const defEnd = Math.max(start, Math.min(cppAge, oasAge) - 1);
-        const end = p.extraRegEndAge > 0 ? p.extraRegEndAge : defEnd;
-        const levels = [0, 10000, 20000, 30000, 40000, 60000];
-        const fmt = (v) => '$' + Math.round(v).toLocaleString();
-        const results = levels.map(x => {
-            const q = Object.assign({}, p, { extraRegAmt: x, extraRegStartAge: start, extraRegEndAge: end });
-            const r = runSimulation(q, cppAge, oasAge, rules);
-            return { x, tax: r.totalTaxesPaid, death: r.taxAtDeath.taxAtDeath, estate: r.taxAtDeath.afterTaxEstate, depl: r.depletionAge };
-        });
-        const base = results[0];
-        let best = null;
-        results.forEach(r => { if (r.depl === null && (best === null || r.estate > best.estate)) best = r; });
-        let html = `<div style="background:#f1f5f9; padding:10px; border-radius:6px; border:1px solid #cbd5e1;">
-            <strong>Extra RRSP/LIF withdrawals, ages ${start}–${end}</strong>
-            <div style="overflow-x:auto;"><table style="width:100%; font-size:12px; border-collapse:collapse; margin-top:6px;">
-            <tr style="text-align:right;"><th style="text-align:left;">Extra / yr</th><th>Lifetime tax</th><th>Tax at death</th><th>Left for family</th><th>vs. none</th></tr>`;
-        results.forEach(r => {
-            const diff = r.estate - base.estate;
-            const isBest = best && r.x === best.x;
-            const note = r.depl !== null ? 'runs out at ' + r.depl : (r.x === 0 ? '—' : (diff >= 0 ? '+' : '−') + fmt(Math.abs(diff)));
-            html += `<tr style="text-align:right; ${isBest ? 'background:#dcfce7; font-weight:bold;' : ''}"><td style="text-align:left;">${r.x === 0 ? 'None' : fmt(r.x)}</td><td>${fmt(r.tax)}</td><td>${fmt(r.death)}</td><td>${fmt(r.estate)}</td><td>${note}</td></tr>`;
-        });
-        html += `</table></div>
-            <span class="note-text">Highlighted = highest after-tax estate among levels where your spending is still fully funded. To use a level, enter it in "Extra RRSP/LIF withdrawals" and recalculate. Window defaults to retirement until the year before CPP/OAS start; set the From/To ages to change it. Estimates only — spousal rollover and estate fees are not modeled.</span></div>`;
-        box.innerHTML = html;
-    }
-
-    function toggleInflationFields() {
-        const m = document.getElementById('inflationMode').value;
-        document.getElementById('inflationCustomBox').style.display = (m === 'custom') ? 'block' : 'none';
     }

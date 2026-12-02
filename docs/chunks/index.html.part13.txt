@@ -1,4 +1,63 @@
-[index.html lines 4374-4726; generated piece, edit index.html itself]
+[index.html lines 4354-4706; generated piece, edit index.html itself]
+
+        const rrspFuture = growAsset(p.currentRrsp, p.contribRrsp, yearsToRet, preRate);
+        const tfsaFuture = growAsset(p.currentTfsa, p.contribTfsa, yearsToRet, preRate);
+        // The federal DC pension is its own entry and is always a FEDERAL locked-in pool;
+        // the LIRA balance follows the chosen jurisdiction. simLira below is the total of
+        // both (so reporting is unchanged) and simFedDc is the federal part of it.
+        const fedDcFuture = growAsset(p.fedDcBalance || 0, p.contribFedDc || 0, yearsToRet, preRate);
+        const liraFuture = growAsset(p.liraBalance || 0, p.contribLira || 0, yearsToRet, preRate) + fedDcFuture;
+        const ftqFuture = growAsset(p.ftqBalance, p.contribFtq, yearsToRet, preRate);
+        const nonRegFuture = growAsset(p.currentNonReg, p.contribNonReg, yearsToRet, preRate);
+        const spouseTfsaFuture = p.calcMode === 'couple' ? growAsset(p.spouseTfsa, p.spouseContribTfsa, yearsToRet, preRate) : 0;
+
+        const annualNetNeed = getAnnualNetNeed(p);
+
+        // DB pension setup: the pension only starts once your spouse actually
+        // retires from HER own job, which may be a different age/year than
+        // yours. Previously this assumed she retired the same calendar year
+        // as you and applied the 65+ CPP-coordination reduction as a single
+        // static check at that instant — both are now evaluated per-year
+        // against her own age track inside the loop below.
+        let baseAnnualDb = 0;
+        const spouseRetAge = p.spouseRetirementAge || p.targetAge;
+        if (p.calcMode === 'couple' && p.spouseDbStartYear && p.spouseDbSalary > 0) {
+            const spouseRetirementYear = currentYear + Math.max(0, spouseRetAge - p.spouseAge);
+            const totalServiceYears = Math.max(0, Math.min(40, spouseRetirementYear - p.spouseDbStartYear));
+            baseAnnualDb = 0.02 * totalServiceYears * p.spouseDbSalary;
+        }
+
+        let simRrsp = rrspFuture, simLira = liraFuture, simNonReg = nonRegFuture, simFtq = ftqFuture;
+        let simTfsa = tfsaFuture + spouseTfsaFuture;
+        let simFedDc = fedDcFuture; // the federal DC DC (federal) part of simLira
+        let simRlifUnlocked = 0; // receives the tax-free 50% transfer out of a federal LIRA/LIF
+        let rlifTransferDone = false, rlifTransferAge = null, rlifTransferAmount = 0;
+
+        let cgRatio = (p.nonRegCapitalGainsPct / 100) * 0.50;
+        // Capital gains are TRACKED: the account starts with the unrealized-gain share you
+        // entered (so cost base = balance x (1 - gain%)), the cost base only rises when you
+        // add money or reinvest taxed income, and each sale realizes the CURRENT gain share
+        // (1 - cost base / balance). Gains therefore keep growing as the account grows.
+        const cgTracked = (p.cgMethod || 'tracked') === 'tracked';
+        let nonRegACB = Math.min(nonRegFuture, p.currentNonReg * (1 - p.nonRegCapitalGainsPct / 100) + (p.contribNonReg || 0) * yearsToRet);
+        let totalTaxesPaidToday = 0;
+        let depletionAge = null, totalTaxesPaid = 0, totalClawback = 0, totalWithholdingTax = 0, totalPortfolioRemaining = 0;
+        let eventLog = [];
+        // TFSA contribution room for surplus reinvestment: starts empty,
+        // gains the annual limit each year (2026: $7,000, held flat in
+        // today's dollars) plus last year's TFSA withdrawals (re-added the
+        // following January). Surplus beyond room goes to non-registered.
+        const TFSA_ANNUAL_LIMIT = 7000;
+        // TFSA room at retirement = the room you enter (default 0: your TFSA is assumed already
+        // maxed when you retire). From then on each year adds that year's new allowance,
+        // estimated as $7,000 indexed to inflation and rounded to $500 (x2 for a couple).
+        const tfsaPersons = p.calcMode === 'couple' ? 2 : 1;
+        const tfsaLimitAtAge = (age) => (inflOn ? Math.round(TFSA_ANNUAL_LIMIT * idxAtAge(age) / 500) * 500 : TFSA_ANNUAL_LIMIT) * tfsaPersons;
+        let tfsaRoom = Math.max(0, p.tfsaRoomNow || 0), lastTfsaDraw = 0;
+        let gisPrevInc = null; // last year's income without OAS (GIS test)
+        let lastStandardTaxable = 0, lastOasGross = 0; // final-year income, used to stack the tax-at-death on top
+        let scheduleRows = [];
+        const yearReturns = [];   // the market return drawn for each year of this run (used by the Monte Carlo run summary)
 
         for (let yr = 0; yr < Math.min(50, retDuration); yr++) {
             let currentAgeSim = p.targetAge + yr;
@@ -293,62 +352,3 @@
             // federal capped per OSFI), not the withholding rule.
             const whtMinApplies = currentAgeSim >= 71;
             const whtLifMinApplies = lifOpen;
-            const whtNow = () => calcWithholdingTax(Math.max(0, rrspDraw - (whtMinApplies ? forcedRrsp : 0)), taxRules)
-                + calcWithholdingTax(Math.max(0, rlifUnlockedDraw - ((whtMinApplies && !rlifTransferThisYear) ? forcedRlifUnlocked : 0)), taxRules)
-                + calcWithholdingTax(Math.max(0, liraDraw - (whtLifMinApplies ? forcedLira : 0)), taxRules)
-                + calcWithholdingTax(ftqDraw, taxRules);
-            const whtParts = () => ({
-                whtRrsp: calcWithholdingTax(Math.max(0, rrspDraw - (whtMinApplies ? forcedRrsp : 0)), taxRules),
-                whtRlif: calcWithholdingTax(Math.max(0, rlifUnlockedDraw - ((whtMinApplies && !rlifTransferThisYear) ? forcedRlifUnlocked : 0)), taxRules),
-                whtLira: calcWithholdingTax(Math.max(0, liraDraw - (whtLifMinApplies ? forcedLira : 0)), taxRules),
-                whtFtq: calcWithholdingTax(ftqDraw, taxRules)
-            });
-            let withholdingTax = whtNow();
-            let whtP = whtParts();
-
-            // standardTaxable is for the TAX calculation only (correctly using
-            // just the taxable gain portion of the non-reg draw, not the full
-            // cash amount).
-            // Yearly taxable income thrown off by the non-registered account (interest,
-            // dividends, distributions), taxed whether or not anything is withdrawn.
-            const nonRegYieldIncome = nonRegBalanceAtStartOfYear * ((p.nonRegYieldPct ?? 2) / 100);
-            let standardTaxable = rrspDraw + rlifUnlockedDraw + liraDraw + taxableNonRegGenerated + ftqDraw + totalPublicPens + nonRegYieldIncome;
-
-            // Pension income amount eligibility: registered pension plan (RPP) annuities qualify at
-            // any age; LIF and RRIF-type payments (incl. the
-            // RLIF-unlocked pool) only qualify once 65+. RRIF withdrawals (including the unlocked-via-RLIF pool,
-            // which is now a regular RRIF for tax purposes) only qualify once
-            // you're 65+ — one real trade-off of unlocking before 65.
-            let pensionEligibleIncome = annualDb + (currentAgeSim >= 65 ? (liraDraw + rrspDraw + rlifUnlockedDraw) : 0);
-            let personCount = p.calcMode === 'couple' ? 2 : 1;
-            // Tax + OAS clawback for a given household taxable income.
-            // - Clawback is tested on each person's NET income (before the
-            //   repayment deduction), then the repayment is DEDUCTED from
-            //   taxable income (CRA line 31400).
-            // - Couple mode: income is split 50/50 between two taxpayers
-            //   (pension income splitting), each taxed on their own half
-            //   with their own age and credits; Ontario's senior credits
-            //   are tested against combined family income.
-            const splitAdj = (p.hhTaxAdj && p.hhTaxAdj[yr]) || 0;   // household pension income splitting: income moved to (+) or from (-) this person
-            const taxAndClawback = (stdTaxableRaw) => {
-                const stdTaxable = stdTaxableRaw + splitAdj;
-                const perPersonOas = oasIncGross / personCount;
-                const clawbackPerPerson = Math.max(0, Math.min(perPersonOas, (stdTaxable / personCount - taxRules.oasClawbackThreshold) * taxRules.oasClawbackRate));
-                const clawback = clawbackPerPerson * personCount;
-                const taxableAfter = Math.max(0, stdTaxable - clawback);
-                let tax;
-                if (personCount === 2) {
-                    const half = taxableAfter / 2, peHalf = pensionEligibleIncome / 2;
-                    const t1 = calculateTax(half, currentAgeSim, peHalf, taxRules, { alone: false, familyIncome: taxableAfter, famShare: 0.5 });
-                    const t2 = calculateTax(half, spouseAgeSim !== null ? spouseAgeSim : currentAgeSim, peHalf, taxRules, { alone: false, familyIncome: taxableAfter, famShare: 0.5 });
-                    tax = { fedTax: t1.fedTax + t2.fedTax, onTax: t1.onTax + t2.onTax, totalTax: t1.totalTax + t2.totalTax };
-                } else {
-                    tax = calculateTax(taxableAfter, currentAgeSim, Math.max(0, pensionEligibleIncome + splitAdj), taxRules, { alone: p.livesAlone !== 'no' });
-                }
-                return { tax, clawback };
-            };
-            let tcResult = taxAndClawback(standardTaxable);
-            let taxResult = tcResult.tax;
-            let taxPaid = taxResult.totalTax;
-            let yearClawback = tcResult.clawback;
-            let oasIncNet = oasIncGross - yearClawback;

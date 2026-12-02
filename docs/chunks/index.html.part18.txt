@@ -1,4 +1,54 @@
-[index.html lines 5899-6174; generated piece, edit index.html itself]
+[index.html lines 5888-6183; generated piece, edit index.html itself]
+            const toggle = () => setCardCollapsed(card, !cardIsCollapsed(card));
+            h.addEventListener('click', toggle);
+            h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+            setCardCollapsed(card, true);
+        });
+        // Only the spending card stays open; every account card starts collapsed.
+        ['spendAmount'].forEach(id => {
+            const el = document.getElementById(id);
+            const c = el && el.closest('.asset-row.collapsible');
+            if (c) setCardCollapsed(c, false);
+        });
+        const touch = e => { if (e.target && e.target.dataset) e.target.dataset.touched = '1'; };
+        document.addEventListener('input', touch, true); document.addEventListener('change', touch, true);
+        document.addEventListener('input', e => {
+            const c = e.target.closest && e.target.closest('.asset-row.collapsible');
+            if (c) refreshCardSummary(c);
+        });
+    }
+
+    // ---- Results view -----------------------------------------------------
+    let scheduleView = null;
+    function setScheduleView(v) {
+        scheduleView = v;
+        const cards = document.getElementById('yearCards'), tbl = document.getElementById('tableView');
+        if (!cards || !tbl) return;
+        if (v === 'table') { cards.setAttribute('hidden', ''); tbl.removeAttribute('hidden'); }
+        else { tbl.setAttribute('hidden', ''); cards.removeAttribute('hidden'); }
+        const a = document.getElementById('segCards'), b = document.getElementById('segTable');
+        if (a) a.classList.toggle('active', v !== 'table');
+        if (b) b.classList.toggle('active', v === 'table');
+    }
+
+    // Tap a bar in the withdrawal chart: show the year cards, open that year and scroll to it.
+    function goToYear(age) {
+        if (scheduleView === 'table') setScheduleView('cards');
+        const el = document.getElementById('yp-' + age);
+        if (!el) return;
+        el.open = true;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.classList.add('yp-flash'); setTimeout(() => el.classList.remove('yp-flash'), 1600);
+    }
+
+    // Big status mark beside the headline: green tick (money lasts), red X (runs out), amber ! (some risk).
+    function heroIcon(level) {
+        if (level === 'all') return '';
+        const c = level === 'ok' ? '#15803d' : level === 'short' ? '#b91c1c' : '#b45309';
+        const d = level === 'ok' ? 'M13 24.5l7 7 15-16' : level === 'short' ? 'M15 15l18 18M33 15L15 33' : 'M24 13v14M24 34v2';
+        const lab = level === 'ok' ? 'Money lasts' : level === 'short' ? 'Money runs out' : 'Some risk';
+        return '<svg class="hero-ico" viewBox="0 0 48 48" role="img" aria-label="' + lab + '"><circle cx="24" cy="24" r="23" fill="' + c + '"/><path d="' + d + '" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
 
     function fmtCompact(n) {
         const a = Math.abs(n), sign = n < 0 ? '-' : '';
@@ -245,33 +295,3 @@
             });
             if (idle.length) acctHtml += '<div class="yp-idle">Not touched this year: ' + idle.join(', ') + '</div>';
             acctHtml += '<div class="yp-idle">Only RRSP/RRIF and LIF/LIRA withdrawals have tax held back at source, and only above the yearly minimum. Non-registered and TFSA never do.' + (has(r.withholdingTax) ? ' Total held back: about ' + fmtNum(r.withholdingTax) + ', credited against your tax when you file.' : '') + '</div>';
-            const stepH = (n, t, v) => '<div class="yp-step"><h4><i>' + n + '</i><em>' + t + '</em>' + (v === null ? '' : '<span>' + fmtNum(v) + '</span>') + '</h4>';
-            const body =
-                '<div class="yp-top"><span>Total to take out this year</span><b>' + fmtNum(withdrawn) + '</b></div>' +
-                (has(unlock) ? ('<div class="yp-unlock"><b>' + unlockTxt + '</b><div class="yp-ulsub">This year you moved ' + ulPct + '% of your locked-in money into an unlocked RRSP / RRIF. No tax is due on the transfer.</div>' +
-                    '<div class="yp-ulh">1) Locked-in accounts: before → after</div>' +
-                    (r.ulBellBefore > 0.5 ? '<div class="yp-ul"><span>Federal pension (DC)</span><b>' + fmtNum(r.ulBellBefore) + ' → ' + fmtNum(r.ulBellBefore - r.ulFromBell) + '</b></div>' : '') +
-                    (r.ulOtherBefore > 0.5 ? (r.ulOtherElig ? '<div class="yp-ul"><span>LIRA / LIF (other)</span><b>' + fmtNum(r.ulOtherBefore) + ' → ' + fmtNum(r.ulOtherBefore - r.ulFromOther) + '</b></div>' : '<div class="yp-ul"><span>LIRA / LIF: cannot be unlocked this way</span><b>' + fmtNum(r.ulOtherBefore) + ' (unchanged)</b></div>') : '') +
-                    '<div class="yp-ulh">2) New unlocked RRSP / RRIF</div>' +
-                    (has(r.ulFromBell) ? '<div class="yp-ul"><span>From Federal pension (DC)</span><b>' + fmtNum(r.ulFromBell) + '</b></div>' : '') +
-                    (has(r.ulFromOther) ? '<div class="yp-ul"><span>From LIRA / LIF (other)</span><b>' + fmtNum(r.ulFromOther) + '</b></div>' : '') +
-                    '<div class="yp-ul tot"><span>New unlocked RRSP / RRIF</span><b>' + fmtNum(unlock) + '</b></div></div>') : '') + hsCardNote(r) + '<div class="yp-do"><h5>Do this</h5>' + acctHtml + '</div>' +
-                '<details class="yp-why"><summary>How each dollar is used: spending, taxes, moves</summary>' +
-                '<div class="yp-row sub"><span>for spending, tax and money moved' + (has(pens) ? ' (CPP, OAS and pension income of ' + fmtNum(pens) + ' comes in on top)' : '') + '</span></div>' +
-                stepH(1, 'Spending', living + evt) + s1 + '</div>' +
-                stepH(2, 'Taxes', taxBill) + (s2 || R('No tax this year', null)) + '</div>' +
-                (s3 ? stepH(3, 'Moved or reinvested', moveTot) + s3 + '</div>' : '') +
-                '</details>' +
-                '<div class="yp-check"><span>Money in</span> <b>' + fmtNum(withdrawn + pens) + '</b> = <span>spending</span> <b>' + fmtNum(living + evt) + '</b> + <span>tax</span> <b>' + fmtNum(taxBill) + '</b> + <span>reinvested</span> <b>' + fmtNum(r.reinvested || 0) + '</b></div>' +
-                '<details class="bal"><summary>Left in each account after growth · ' + fmtCompact(total) + '</summary>' +
-                BAL.map(b2 => { const v = b2[1] === 'LIRA_ONLY' ? Math.max(0, (r.simLira || 0) - (r[SPLB] || 0)) : r[b2[1]]; return has(v) ? R(b2[0], v) : ''; }).join('') +
-                '<div class="yp-row sub"><span>Market return this year</span><span>' + (r.rate * 100).toFixed(1) + '%</span></div></details>';
-            const perMo = fmtNum((r.actualNetTakeHome) / 12);
-            const headline = deficit ? 'Short: only ' + perMo + '/mo' : 'Take out ' + fmtCompact(withdrawn);
-            const sub = deficit ? 'Target not fully met' : 'To spend ' + perMo + '/mo' + (has(taxBill) ? ' · tax ' + fmtCompact(taxBill) : '') + (moveTot > 1 ? ' · move ' + fmtCompact(moveTot) : '');
-            return '<details class="yp' + (deficit ? ' deficit' : '') + '" id="yp-' + Math.round(r.age) + '"><summary>' +
-                '<span class="yp-age">' + ((p && p.currentAge > 0) ? '<small class="yp-yr">' + (new Date().getFullYear() + Math.round(r.age - p.currentAge)) + '</small>' : '') + r.age + '<small>age</small><em class="yp-rate ' + (r.rate > 0.00005 ? 'up' : r.rate < -0.00005 ? 'down' : '') + '">' + (r.rate > 0 ? '+' : '') + (r.rate * 100).toFixed(1) + '%</em><small>growth</small></span>' +
-                '<span class="yp-main"><b>' + headline + '</b><small>' + sub + '</small></span>' +
-                '<span class="yp-chev">›</span></summary><div class="yp-body">' + body + '</div></details>';
-        }).join('');
-    }

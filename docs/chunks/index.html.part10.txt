@@ -1,4 +1,72 @@
-[index.html lines 3275-3606; generated piece, edit index.html itself]
+[index.html lines 3246-3589; generated piece, edit index.html itself]
+
+    function showStep(step) {
+        if (step === 7) evOpen();
+        document.querySelectorAll('.question-step').forEach(el => el.classList.remove('active'));
+        const target = document.querySelector(`.question-step[data-step="${step}"]`);
+        if (target) {
+            target.classList.add('active');
+            if (typeof hhUi === 'function') hhUi();
+            currentStep = step > 3 ? 3 : step;
+            if (step <= 3) updateProgress();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (typeof updateStepper === 'function') { updateStepper(step); refreshCollapsibleSummaries(); }
+        }
+    }
+
+    function nextStep() { if (currentStep < totalSteps) showStep(currentStep + 1); }
+    function prevStep() { if (currentStep > 1) showStep(currentStep - 1); }
+    // ---- Monte Carlo volatility: lock it to the portfolio's own history ----
+    // A portfolio analysis can measure how much the funds you hold today actually swung (as one blended portfolio,
+    // current weights, price history). Choosing "My portfolio's own history" fixes the standard deviation to
+    // that measured number — it is saved with the profile, so the same profile always uses the same figure.
+    let portfolioStats = null;
+
+    function validatePortfolioStats(ps) {
+        const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+        const opt = (v, lo, hi) => v === null || v === undefined || num(v, lo, hi);
+        if (!ps || typeof ps !== 'object') return null;
+        if (!num(ps.volPct, 0.1, 60) || !opt(ps.volLongPct, 0.1, 60)) return null;
+        if (!opt(ps.rolling12VolPct, 0, 100) || !opt(ps.calendarYearVolPct, 0, 100) || !opt(ps.meanAnnualPct, -100, 500) || !opt(ps.geoAnnualPct, -100, 500) || !opt(ps.worst12mPct, -100, 500)) return null;
+        const years = Array.isArray(ps.calendarYears) ? ps.calendarYears : [];
+        if (years.length > 20 || !years.every(y => y && Number.isInteger(y.year) && y.year > 1950 && y.year < 2200 && num(y.returnPct, -100, 500))) return null;
+        return {
+            asOf: typeof ps.asOf === 'string' ? ps.asOf : null,
+            months: Number.isInteger(ps.months) ? ps.months : null,
+            window: typeof ps.window === 'string' ? ps.window.slice(0, 40) : '',
+            coveragePct: num(ps.coveragePct, 0, 100) ? ps.coveragePct : null,
+            ownCoveragePct: num(ps.ownCoveragePct, 0, 100) ? ps.ownCoveragePct : null,
+            proxyPct: num(ps.proxyPct, 0, 100) ? ps.proxyPct : null,
+            proxied: (Array.isArray(ps.proxied) ? ps.proxied : []).slice(0, 15)
+                .filter(x => x && typeof x.name === 'string' && typeof x.proxy === 'string')
+                .map(x => ({ name: x.name.slice(0, 80), proxy: x.proxy.slice(0, 20), sharePct: num(x.sharePct, 0, 100) ? x.sharePct : null })),
+            unmeasured: (Array.isArray(ps.unmeasured) ? ps.unmeasured : []).slice(0, 10).filter(x => typeof x === 'string').map(x => x.slice(0, 160)),
+            volPct: ps.volPct,
+            volLongPct: ps.volLongPct == null ? null : ps.volLongPct,
+            monthsLong: Number.isInteger(ps.monthsLong) ? ps.monthsLong : null,
+            rolling12VolPct: ps.rolling12VolPct == null ? null : ps.rolling12VolPct,
+            calendarYearVolPct: ps.calendarYearVolPct == null ? null : ps.calendarYearVolPct,
+            calendarYears: years.map(y => ({ year: y.year, returnPct: y.returnPct })),
+            meanAnnualPct: ps.meanAnnualPct == null ? null : ps.meanAnnualPct,
+            geoAnnualPct: ps.geoAnnualPct == null ? null : ps.geoAnnualPct,
+            worst12mPct: ps.worst12mPct == null ? null : ps.worst12mPct
+        };
+    }
+
+    // The measured figure for the chosen look-back, one decimal (the planner's own precision).
+    function mcVolFromStats(basis) {
+        if (!portfolioStats) return null;
+        const v = (basis === 'long' && portfolioStats.volLongPct != null) ? portfolioStats.volLongPct : portfolioStats.volPct;
+        return v == null ? null : Math.round(v * 10) / 10;
+    }
+
+    function updateMcVolAvailability() {
+        const has = !!portfolioStats && mcVolFromStats('recent') != null;
+        document.getElementById('mcVolPortfolioOpt').disabled = !has;
+        const longOpt = document.querySelector('#mcVolBasis option[value="long"]');
+        longOpt.disabled = !(has && portfolioStats.volLongPct != null);
+        document.getElementById('mcVolHint').style.display = has ? 'none' : 'block';
+    }
 
     function applyMcVolSource() {
         updateMcVolAvailability();
@@ -275,59 +343,3 @@
         ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;';
         const card = document.createElement('div');
         card.style.cssText = 'background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:90vh;overflow:auto;';
-        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
-        const close = mode => { ov.remove(); cb(mode, mode === 'new' ? nameIn.value.trim() || (label + ' (copy)') : null); };
-        card.appendChild(mk('h3', 'Save scenario', 'margin:0 0 8px;'));
-        card.appendChild(mk('p', 'You are working in “' + label + '”. What would you like to do?', 'margin:0 0 12px;'));
-        const b1 = mk('button', 'Overwrite “' + label + '”', 'width:100%;margin:0;'); b1.type = 'button'; b1.className = 'save-btn'; b1.onclick = () => close('overwrite');
-        card.appendChild(b1);
-        card.appendChild(mk('p', 'Replaces the saved copy with what is on screen.', 'margin:4px 0 14px;font-size:13px;color:#64748b;'));
-        card.appendChild(mk('p', 'Name for the new scenario', 'margin:0 0 4px;font-weight:600;'));
-        const nameIn = document.createElement('input'); nameIn.type = 'text'; nameIn.maxLength = 60; nameIn.value = defName || (label + ' (copy)'); nameIn.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px;';
-        card.appendChild(nameIn);
-        const b2 = mk('button', 'Save as a new scenario', 'width:100%;margin:0 0 8px;'); b2.type = 'button'; b2.className = 'save-btn'; b2.onclick = () => close('new');
-        card.appendChild(b2);
-        const b3 = mk('button', 'Cancel', 'width:100%;margin:0;'); b3.type = 'button'; b3.className = 'secondary'; b3.onclick = () => close(null);
-        card.appendChild(b3);
-        ov.appendChild(card); document.body.appendChild(ov);
-    };
-    function saveWithChoice(done) {
-        const lbl = savedScenarioLabel();
-        if (lbl === null) { done(); return; }
-        const typed = (document.getElementById('profileName').value || '').trim();
-        window.askSaveChoice(lbl, (mode, nm) => { if (!mode) return; if (mode === 'new') window.saveDetach(nm); done(); }, typed && typed !== lbl ? typed : '');
-    }
-    function saveProfileAndResults() { saveWithChoice(saveProfileAndResultsNow); }
-    function saveProfileAndResultsNow() {
-        const nameBox = document.getElementById('resultsProfileName');
-        if (nameBox) document.getElementById('profileName').value = nameBox.value.trim();
-        const profile = getProfileData();
-        profile.results = resultsSummary();
-        profile.savedExplicitly = true;
-        profile.explicitSavedMs = Date.now();
-        justSavedId = profile.id;
-        localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
-        const all = getAllProfiles();
-        all[profile.id] = profile;
-        putAllProfiles(all);
-        showSaveBadge('Profile & results saved!');
-        updateSaveStatus();
-    }
-
-    // ---- Cloud copy: optional. Saving always goes to this device first; when the cloud copy is on, every save and rename also updates it.
-    const CLOUD_KEY = 'onrp_cloud_sync';
-    function cloudAvailable() { return !!(window.awrSyncPlan && window.awrCloudReady); }
-    function cloudOn() { try { return cloudAvailable() && localStorage.getItem(CLOUD_KEY) === '1'; } catch (e) { return false; } }
-    function saveScenario() { saveWithChoice(saveScenarioNow); }
-    function saveScenarioNow() {
-        saveProfileAndResultsNow();
-        if (!cloudOn()) return;
-        const cur = getAllProfiles()[justSavedId];
-        if (!cur) return;
-        window.awrSyncPlan(cur).then(function (r) {
-            if (r === 'ok') showSaveBadge('Saved on this device and in the cloud');
-            else if (r === 'fail') showSaveBadge('Saved on this device. Could not reach the cloud, try Sync to cloud later');
-            /* locked: the passphrase panel opened; the device copy is already saved */
-            updateCloudNote();
-        });
-    }

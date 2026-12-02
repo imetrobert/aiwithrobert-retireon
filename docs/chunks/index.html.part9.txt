@@ -1,4 +1,80 @@
-[index.html lines 2868-3274; generated piece, edit index.html itself]
+[index.html lines 2831-3245; generated piece, edit index.html itself]
+            const frac = (taxableIncome - r.fedBpaPhaseStart) / (r.fedBpaPhaseEnd - r.fedBpaPhaseStart);
+            bpa = r.fedBpaFull - frac * (r.fedBpaFull - r.fedBpaReduced);
+        }
+        return bpa * r.fedCreditRate;
+    }
+
+    function fedAgeCredit(taxableIncome, age, r) {
+        if (age < 65) return 0;
+        let amt = r.fedAgeAmountMax;
+        if (taxableIncome > r.fedAgeAmountThreshold) {
+            amt = Math.max(0, amt - (taxableIncome - r.fedAgeAmountThreshold) * r.fedAgeAmountReductionRate);
+        }
+        return amt * r.fedCreditRate;
+    }
+
+    function fedPensionCredit(pensionEligibleIncome, r) {
+        return Math.min(r.fedPensionAmountMax, Math.max(0, pensionEligibleIncome)) * r.fedCreditRate;
+    }
+
+    // Ontario non-refundable credits for seniors (form ON428): age amount (65+, reduced by 15% of net
+    // income above the threshold, each person on their own income) and pension income amount
+    // (registered pension at any age; LIF/RRIF-type income only from 65 - the caller passes the
+    // eligible amount). Both are multiplied by the Ontario credit rate (lowest bracket, 5.05%).
+    function onSeniorCredits(taxableIncome, age, pensionEligibleIncome, rules) {
+        const ageAmt = rules.onAgeAmount ?? 6342;
+        const penAmt = rules.onPensionIncomeAmount ?? 1796;
+        const threshold = rules.onSeniorReductionThreshold ?? 47210;
+        const redRate = rules.onSeniorReductionRate ?? 0.15;
+        let base = 0;
+        if (age >= 65) base += Math.max(0, ageAmt - Math.max(0, taxableIncome - threshold) * redRate);
+        base += Math.min(penAmt, Math.max(0, pensionEligibleIncome));
+        return base * rules.onCreditRate;
+    }
+
+    // Ontario Health Premium (statutory bands, not indexed): 0 up to $20,000; then steps to $750 at
+    // $72,600+ and $900 at $200,600+. Paid on top of Ontario tax; no credit offsets it.
+    function onHealthPremium(ti) {
+        if (ti <= 20000) return 0;
+        if (ti <= 25000) return Math.min(300, 0.06 * (ti - 20000));
+        if (ti <= 36000) return 300;
+        if (ti <= 38500) return Math.min(450, 300 + 0.06 * (ti - 36000));
+        if (ti <= 48000) return 450;
+        if (ti <= 48600) return Math.min(600, 450 + 0.25 * (ti - 48000));
+        if (ti <= 72000) return 600;
+        if (ti <= 72600) return Math.min(750, 600 + 0.25 * (ti - 72000));
+        if (ti <= 200000) return 750;
+        if (ti <= 200600) return Math.min(900, 750 + 0.25 * (ti - 200000));
+        return 900;
+    }
+
+    function calculateTax(taxableIncome, age, pensionEligibleIncome, rules, opts) {
+        taxableIncome = Math.max(0, taxableIncome);
+        let fedTaxGross = bracketTax(taxableIncome, rules.fedBrackets);
+        let fedCredits = fedBpaCredit(taxableIncome, rules) + fedAgeCredit(taxableIncome, age, rules) + fedPensionCredit(pensionEligibleIncome, rules);
+        // There is no Quebec abatement in Ontario: federal tax is payable in full.
+        let fedTaxNet = Math.max(0, fedTaxGross - fedCredits);
+
+        let onTaxGross = bracketTax(taxableIncome, rules.onBrackets);
+        let onBpaCr = rules.onBpa * rules.onCreditRate;
+        let onSenior = onSeniorCredits(taxableIncome, age, pensionEligibleIncome, rules);
+        let onBasic = Math.max(0, onTaxGross - onBpaCr - onSenior - (rules.onExtraCreditsAnnual || 0));
+        // Ontario tax reduction (low income), then the two surtax tiers on what is left.
+        const redBase = rules.onTaxReductionBasic ?? 300;
+        const onReduction = Math.min(onBasic, Math.max(0, 2 * redBase - onBasic));
+        const onNet = onBasic - onReduction;
+        const surtax = (rules.onSurtaxRate1 ?? 0.20) * Math.max(0, onNet - (rules.onSurtaxThreshold1 ?? 5818))
+                     + (rules.onSurtaxRate2 ?? 0.36) * Math.max(0, onNet - (rules.onSurtaxThreshold2 ?? 7446));
+        const onTaxNet = onNet + surtax + onHealthPremium(taxableIncome);
+
+        return { fedTax: fedTaxNet, onTax: onTaxNet, totalTax: fedTaxNet + onTaxNet };
+    }
+
+    // Approximates the household's marginal tax rate at a given income level
+    // by comparing tax on that income vs. $1,000 more. Used only to gross up
+    // a top-up withdrawal (see the "second-pass top-up" below) so the tax
+    // the top-up itself generates doesn't reopen the gap it's meant to close.
     function estimateMarginalRate(taxableIncome, age, rules) {
         const t1 = calculateTax(taxableIncome, age, 0, rules).totalTax;
         const t2 = calculateTax(taxableIncome + 1000, age, 0, rules).totalTax;
@@ -337,72 +413,4 @@
     function evCancel() {
         if (evSnap) evFields().forEach(el => { if (el.id && el.id in evSnap && el.value !== evSnap[el.id]) { el.value = evSnap[el.id]; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } });
         evSnap = null; showStep(evReturn);
-    }
-
-    function showStep(step) {
-        if (step === 7) evOpen();
-        document.querySelectorAll('.question-step').forEach(el => el.classList.remove('active'));
-        const target = document.querySelector(`.question-step[data-step="${step}"]`);
-        if (target) {
-            target.classList.add('active');
-            if (typeof hhUi === 'function') hhUi();
-            currentStep = step > 3 ? 3 : step;
-            if (step <= 3) updateProgress();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            if (typeof updateStepper === 'function') { updateStepper(step); refreshCollapsibleSummaries(); }
-        }
-    }
-
-    function nextStep() { if (currentStep < totalSteps) showStep(currentStep + 1); }
-    function prevStep() { if (currentStep > 1) showStep(currentStep - 1); }
-    // ---- Monte Carlo volatility: lock it to the portfolio's own history ----
-    // A portfolio analysis can measure how much the funds you hold today actually swung (as one blended portfolio,
-    // current weights, price history). Choosing "My portfolio's own history" fixes the standard deviation to
-    // that measured number — it is saved with the profile, so the same profile always uses the same figure.
-    let portfolioStats = null;
-
-    function validatePortfolioStats(ps) {
-        const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
-        const opt = (v, lo, hi) => v === null || v === undefined || num(v, lo, hi);
-        if (!ps || typeof ps !== 'object') return null;
-        if (!num(ps.volPct, 0.1, 60) || !opt(ps.volLongPct, 0.1, 60)) return null;
-        if (!opt(ps.rolling12VolPct, 0, 100) || !opt(ps.calendarYearVolPct, 0, 100) || !opt(ps.meanAnnualPct, -100, 500) || !opt(ps.geoAnnualPct, -100, 500) || !opt(ps.worst12mPct, -100, 500)) return null;
-        const years = Array.isArray(ps.calendarYears) ? ps.calendarYears : [];
-        if (years.length > 20 || !years.every(y => y && Number.isInteger(y.year) && y.year > 1950 && y.year < 2200 && num(y.returnPct, -100, 500))) return null;
-        return {
-            asOf: typeof ps.asOf === 'string' ? ps.asOf : null,
-            months: Number.isInteger(ps.months) ? ps.months : null,
-            window: typeof ps.window === 'string' ? ps.window.slice(0, 40) : '',
-            coveragePct: num(ps.coveragePct, 0, 100) ? ps.coveragePct : null,
-            ownCoveragePct: num(ps.ownCoveragePct, 0, 100) ? ps.ownCoveragePct : null,
-            proxyPct: num(ps.proxyPct, 0, 100) ? ps.proxyPct : null,
-            proxied: (Array.isArray(ps.proxied) ? ps.proxied : []).slice(0, 15)
-                .filter(x => x && typeof x.name === 'string' && typeof x.proxy === 'string')
-                .map(x => ({ name: x.name.slice(0, 80), proxy: x.proxy.slice(0, 20), sharePct: num(x.sharePct, 0, 100) ? x.sharePct : null })),
-            unmeasured: (Array.isArray(ps.unmeasured) ? ps.unmeasured : []).slice(0, 10).filter(x => typeof x === 'string').map(x => x.slice(0, 160)),
-            volPct: ps.volPct,
-            volLongPct: ps.volLongPct == null ? null : ps.volLongPct,
-            monthsLong: Number.isInteger(ps.monthsLong) ? ps.monthsLong : null,
-            rolling12VolPct: ps.rolling12VolPct == null ? null : ps.rolling12VolPct,
-            calendarYearVolPct: ps.calendarYearVolPct == null ? null : ps.calendarYearVolPct,
-            calendarYears: years.map(y => ({ year: y.year, returnPct: y.returnPct })),
-            meanAnnualPct: ps.meanAnnualPct == null ? null : ps.meanAnnualPct,
-            geoAnnualPct: ps.geoAnnualPct == null ? null : ps.geoAnnualPct,
-            worst12mPct: ps.worst12mPct == null ? null : ps.worst12mPct
-        };
-    }
-
-    // The measured figure for the chosen look-back, one decimal (the planner's own precision).
-    function mcVolFromStats(basis) {
-        if (!portfolioStats) return null;
-        const v = (basis === 'long' && portfolioStats.volLongPct != null) ? portfolioStats.volLongPct : portfolioStats.volPct;
-        return v == null ? null : Math.round(v * 10) / 10;
-    }
-
-    function updateMcVolAvailability() {
-        const has = !!portfolioStats && mcVolFromStats('recent') != null;
-        document.getElementById('mcVolPortfolioOpt').disabled = !has;
-        const longOpt = document.querySelector('#mcVolBasis option[value="long"]');
-        longOpt.disabled = !(has && portfolioStats.volLongPct != null);
-        document.getElementById('mcVolHint').style.display = has ? 'none' : 'block';
     }
