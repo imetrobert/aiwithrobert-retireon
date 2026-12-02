@@ -1,4 +1,198 @@
-[index.html lines 7327-7667; generated piece, edit index.html itself]
+[index.html lines 7232-7558; generated piece, edit index.html itself]
+    function oiStop() {
+        OI.on = false; oiDraft = null; closeOi(); oiUi();
+        try { saveProfileProgress(); } catch (e) { /* ignore */ }
+    }
+    function buildOiSheet() {
+        let sh = document.getElementById('oiSheet'); if (sh) return sh;
+        sh = document.createElement('div'); sh.id = 'oiSheet';
+        sh.innerHTML = '<div class="bd" onclick="oiCancel()"></div><div class="sh" role="dialog" aria-modal="true">'
+            + '<h3>Other income, year by year</h3>'
+            + '<span class="oi-note" id="oiRangeNote"></span>'
+            + '<span class="oi-note">Enter what you expect to receive each year, before tax. Leave a year blank if you expect nothing. Work, rental and business income are taxed like any other income.</span>'
+            + '<span class="oi-note" id="oiBasisNote"></span>'
+            + '<label for="oiFillVal">Fill every year with the same amount (optional)</label>'
+            + '<div class="oi-btns"><input type="number" id="oiFillVal" min="0" step="any" inputmode="decimal" placeholder="Amount ($)" style="max-width:150px"><button type="button" class="secondary" onclick="oiFill()">Fill every year</button></div>'
+            + '<div class="oi-row oi-head"><span class="oi-a">Age</span><span class="oi-y">Year</span><span>Income expected ($)</span></div>'
+            + '<div id="oiList"></div>'
+            + '<div class="oi-tot"><span>Total over these years</span><b id="oiTotal">$0</b></div>'
+            + '<div class="oi-err" id="oiErr" hidden>Enter an amount for at least one year, or tap Cancel.</div>'
+            + '<div class="oi-btns"><button type="button" class="link-btn" id="oiStopBtn" onclick="oiStop()">Stop using the list</button></div>'
+            + '<div class="oi-save"><button type="button" class="secondary" onclick="oiCancel()">Cancel</button><button type="button" onclick="oiCommit()">Save for this scenario</button></div></div>';
+        document.body.appendChild(sh);
+        return sh;
+    }
+    function openOtherIncome() {
+        if (!oiDraft) oiDraft = Object.assign({}, OI.list);
+        const sh = buildOiSheet();
+        document.getElementById('oiErr').hidden = true;
+        document.getElementById('oiStopBtn').style.display = OI.on ? '' : 'none';
+        oiRender();
+        sh.classList.add('open');
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    function closeOi() { const sh = document.getElementById('oiSheet'); if (sh) sh.classList.remove('open'); }
+    function oiCancel() { oiDraft = null; closeOi(); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOi(); });
+    function oiFill() {
+        const v = parseFloat(document.getElementById('oiFillVal').value), r = oiRange();
+        if (!r || !isFinite(v) || v < 0) return;
+        for (let a = r.start; a <= r.end; a++) oiDraft[a] = v;
+        oiRender();
+    }
+    function oiRender() {
+        const r = oiRange(), list = document.getElementById('oiList'); list.innerHTML = '';
+        document.getElementById('oiRangeNote').textContent = r
+            ? 'Ages ' + r.start + ' to ' + r.end + ', from the ages you entered in Steps 1 and 3 (you are ' + r.cur + ' today). Change them there to change this list.'
+            : 'First enter your age today and the age you retire in Step 1, and the age to plan until in Step 3. The list is built from them.';
+        document.getElementById('oiBasisNote').textContent = document.getElementById('otherIncBasis').value === 'year'
+            ? 'Amounts are in the dollars of each year: they are not raised for inflation.'
+            : 'Amounts are in today\'s dollars: the plan raises them for inflation each year. You can change this on the card.';
+        if (!r) { oiUpdateTotal(); return; }
+        for (let a = r.start; a <= r.end; a++) {
+            const row = document.createElement('div'); row.className = 'oi-row';
+            const ag = document.createElement('span'); ag.className = 'oi-a'; ag.textContent = 'Age ' + a;
+            const yr = document.createElement('span'); yr.className = 'oi-y'; yr.textContent = String(r.year + (a - r.cur));
+            const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal';
+            inp.setAttribute('aria-label', 'Income expected at age ' + a);
+            const cur = parseFloat(oiDraft[a]); inp.value = cur > 0 ? cur : '';
+            inp.oninput = () => { oiDraft[a] = inp.value; oiUpdateTotal(); };
+            row.appendChild(ag); row.appendChild(yr); row.appendChild(inp); list.appendChild(row);
+        }
+        oiUpdateTotal();
+    }
+    function oiUpdateTotal() {
+        const t = oiTotal(oiDraft || {}, oiRange());
+        document.getElementById('oiTotal').textContent = oiMoney(t.total);
+        document.getElementById('oiErr').hidden = true;
+    }
+    function oiCommit() {
+        const r = oiRange(), list = oiClean(oiDraft);
+        if (!r || !oiTotal(list, r).years) { document.getElementById('oiErr').hidden = false; return; }
+        OI = { on: true, list: list };
+        oiDraft = null; closeOi(); oiUi();
+        try { saveProfileProgress(); showSaveBadge('Saved for this scenario'); } catch (e) { /* ignore */ }
+    }
+
+    function showInfo(title, html) {
+        let sh = document.getElementById('infoSheet');
+        if (!sh) {
+            sh = document.createElement('div'); sh.id = 'infoSheet';
+            sh.innerHTML = '<div class="bd" onclick="closeInfo()"></div><div class="sh" role="dialog" aria-modal="true"><h3></h3><div class="tx"></div><button type="button" class="x secondary" onclick="closeInfo()"><span>Got it</span></button></div>';
+            document.body.appendChild(sh);
+        }
+        sh.querySelector('h3').textContent = title || 'More info';
+        sh.querySelector('.tx').innerHTML = html;
+        sh.classList.add('open');
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    function closeInfo() { const sh = document.getElementById('infoSheet'); if (sh) sh.classList.remove('open'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeInfo(); closeExp(); } });
+    function initInfoNotes() {
+        document.querySelectorAll('.note-text').forEach(n => {
+            if (n.id || n.dataset.info || n.closest('#infoSheet')) return;
+            const txt = (n.textContent || '').trim();
+            if (txt.length <= 90) return;
+            let title = 'More info', prev = n.previousElementSibling;
+            for (let i = 0; i < 6 && prev; i++, prev = prev.previousElementSibling) {
+                if (prev.tagName === 'LABEL') { title = prev.textContent.trim().replace(/:+$/, ''); break; }
+            }
+            // Two notes in a row share one button: the second is added to the first one's pop-up.
+            const prevBtn = n.previousElementSibling;
+            if (prevBtn && prevBtn.classList.contains('info-btn') && prevBtn._holder) {
+                prevBtn._holder.insertAdjacentHTML('beforeend', '<p>' + n.innerHTML + '</p>');
+                n.dataset.info = '1'; n.remove(); return;
+            }
+            const holder = document.createElement('div');
+            holder.innerHTML = '<p>' + n.innerHTML + '</p>';
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'info-btn';
+            btn._holder = holder;
+            btn.innerHTML = '<i class="info-i">i</i> <span>Why this matters</span>';
+            btn.addEventListener('click', () => showInfo(title, holder.innerHTML));
+            n.dataset.info = '1';
+            n.replaceWith(btn);
+        });
+        // Wordy banners become one-line expandable tips (the banner itself is kept intact inside).
+        const TIPS = [['Returns and inflation', 'ⓘ About returns and inflation'], ['Payout frequency', 'ⓘ About payout frequency'], ['How the model funds each event', 'ⓘ How events are paid for']];
+        document.querySelectorAll('.question-step .verify-banner').forEach(b => {
+            if (b.dataset.tip || b.querySelector('[id]')) return; b.dataset.tip = '1';
+            const t = (b.textContent || '').trim();
+            let head = 'ⓘ Good to know';
+            TIPS.forEach(x => { if (t.indexOf(x[0]) === 0) head = x[1]; });
+            const d = document.createElement('details'); d.className = 'tipbox';
+            const sm = document.createElement('summary'); sm.textContent = head; d.appendChild(sm);
+            b.parentNode.insertBefore(d, b); const w = document.createElement('div'); w.appendChild(b); d.appendChild(w);
+            b.style.margin = '0'; b.style.border = '0'; b.style.background = 'transparent';
+        });
+    }
+
+    function initUi() {
+        // Number pads: decimals for money, plain digits for ages (returns can be negative, so they keep the full keypad).
+        document.querySelectorAll('input[type="number"]').forEach(i => {
+            if (/eturn|Volatil/i.test(i.id)) return;
+            i.setAttribute('inputmode', /Age|Year|Expectancy/i.test(i.id) ? 'numeric' : 'decimal');
+        });
+        initCollapsibles();
+        initInfoNotes();
+        document.addEventListener('click', e => {
+            const m = document.getElementById('toolMenu');
+            if (m && !m.hasAttribute('hidden') && !e.target.closest('#toolMenu') && !e.target.closest('#menuBtn')) closeMenu();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+        updateStepper(1);
+    }
+    initUi();
+
+    // ============================================================
+    // PERSONALIZE WITH AI
+    // The page never talks to an AI itself. It gives the person a
+    // prompt to paste into any AI assistant; the assistant interviews
+    // them and answers with one JSON block, which they paste back here.
+    // Nothing is applied until it has been previewed and ticked.
+    // ============================================================
+    const AI_FORMAT = 'ontario-retirement-profile';
+    const AI_FIELDS = [
+        { key: 'calcMode', type: 'enum', values: ['single', 'couple'], label: 'Planning for', help: '"single" = one person; "couple" = the person plus a spouse/partner' },
+        { key: 'livesAlone', type: 'enum', values: ['yes', 'no'], label: 'Lives alone (single only)', help: 'not used in Ontario; leave "yes"' },
+        { key: 'currentAge', type: 'num', int: true, min: 18, max: 100, label: 'Your age', help: 'age today' },
+        { key: 'targetAge', type: 'num', int: true, min: 40, max: 80, label: 'Retirement age', help: 'age they plan to stop working' },
+        { key: 'alreadyRetired', type: 'bool', label: 'Already retired', help: 'true only if already retired' },
+        { key: 'spouseAge', type: 'num', int: true, min: 18, max: 100, label: 'Spouse age', help: 'couple only' },
+        { key: 'lifeExpectancy', type: 'num', int: true, min: 70, max: 110, label: 'Plan until age', help: 'age to plan to (90 if unsure)' },
+        { key: 'spendAmount', type: 'num', money: true, min: 0, max: 100000, label: 'Spending target', help: 'AFTER-TAX spending in today\'s dollars, per spendFrequency (a monthly figure for most people)' },
+        { key: 'spendFrequency', type: 'enum', values: ['monthly', 'weekly', 'yearly'], label: 'Spending frequency', help: '"monthly" unless they think in weekly or yearly amounts' },
+        { key: 'currentRrsp', type: 'num', money: true, min: 0, max: 1e9, label: 'RRSP / RRIF balance', help: 'total market value today' },
+        { key: 'contribRrsp', type: 'num', money: true, min: 0, max: 1e7, label: 'RRSP yearly contribution', help: 'dollars per year until retirement' },
+        { key: 'currentTfsa', type: 'num', money: true, min: 0, max: 1e9, label: 'TFSA balance', help: 'market value today' },
+        { key: 'contribTfsa', type: 'num', money: true, min: 0, max: 1e7, label: 'TFSA yearly contribution', help: 'dollars per year until retirement' },
+        { key: 'currentNonReg', type: 'num', money: true, min: 0, max: 1e9, label: 'Non-registered balance', help: 'taxable investment accounts, market value today' },
+        { key: 'contribNonReg', type: 'num', money: true, min: 0, max: 1e7, label: 'Non-registered yearly contribution', help: 'dollars per year until retirement' },
+        { key: 'nonRegCapitalGainsPct', type: 'num', min: 0, max: 100, label: 'Non-registered unrealized gain %', help: 'how much of the non-registered value is untaxed gain, as a percent (0-100); ask about cost base (ACB) if they know it' },
+        { key: 'nonRegYieldPct', type: 'num', min: 0, max: 10, label: 'Non-registered taxable income %', help: 'interest/dividends/distributions taxed each year, as % of the balance (about 2 if unsure)' },
+        { key: 'liraBalance', type: 'num', money: true, min: 0, max: 1e9, label: 'LIRA / LIF balance', help: 'locked-in account(s) from a former employer pension' },
+        { key: 'contribLira', type: 'num', money: true, min: 0, max: 1e7, label: 'LIRA yearly contribution', help: 'usually 0' },
+        { key: 'liraJurisdiction', type: 'enum', values: ['ontario', 'federal'], label: 'LIRA jurisdiction', help: '"ontario" if the former employer was Ontario-regulated; "federal" for federally regulated employers (banks, telecom, airlines, railways, interprovincial transport)' },
+        { key: 'fedDcBalance', type: 'num', money: true, min: 0, max: 1e9, label: 'Federal DC pension balance', help: 'balance in a defined-contribution pension from a FEDERALLY regulated employer (0 if none)' },
+        { key: 'contribFedDc', type: 'num', money: true, min: 0, max: 1e7, label: 'Federal DC yearly contribution', help: 'employee + employer dollars per year' },
+        { key: 'ftqBalance', type: 'num', money: true, min: 0, max: 1e9, label: 'Labour-sponsored fund balance', help: 'not used in Ontario; leave 0' },
+        { key: 'contribFtq', type: 'num', money: true, min: 0, max: 1e7, label: 'Labour-sponsored fund yearly contribution', help: 'not used in Ontario; leave 0' },
+        { key: 'cppMonthlyAmt', type: 'num', money: true, min: 0, max: 4000, label: 'CPP monthly at 65', help: 'estimated monthly CPP if it starts at 65, from their My Service Canada Account CPP statement (about 800-1,400 for a typical career if unsure)' },
+        { key: 'cppStartAge', type: 'num', int: true, min: 60, max: 72, label: 'CPP start age', help: 'age they plan to start CPP (65 if unsure)' },
+        { key: 'oasStartAge', type: 'num', int: true, min: 65, max: 70, label: 'OAS start age', help: 'age they plan to start Old Age Security (65 if unsure)' },
+        { key: 'ownPensionAnnual', type: 'num', money: true, min: 0, max: 1e6, label: 'Own employer pension (yearly)', help: 'defined-BENEFIT pension (e.g. DB pension, municipal, university, federal public service) in dollars per YEAR in today\'s dollars, from their statement; 0 if none' },
+        { key: 'ownPensionStartAge', type: 'num', int: true, min: 40, max: 80, label: 'Own pension start age', help: 'age the pension starts paying' },
+        { key: 'ownPensionIndexPct', type: 'num', min: 0, max: 100, label: 'Own pension indexation %', help: 'share of inflation the pension is indexed to, 0-100 (about 50 for DB pension service since 2000)' },
+        { key: 'spouseCppMonthlyAmt', type: 'num', money: true, min: 0, max: 4000, label: 'Spouse CPP monthly at 65', help: 'couple only' },
+        { key: 'spouseCppStartAge', type: 'num', int: true, min: 60, max: 72, label: 'Spouse CPP start age', help: 'couple only' },
+        { key: 'spouseOasStartAge', type: 'num', int: true, min: 65, max: 70, label: 'Spouse OAS start age', help: 'couple only' },
+        { key: 'spouseDbSalary', type: 'num', money: true, min: 0, max: 1e6, label: 'Spouse DB pension best-5-year salary', help: 'couple only; spouse in a defined-benefit plan such as OMERS, HOOPP or OTPP, else 0' },
+        { key: 'spouseRetirementAge', type: 'num', int: true, min: 40, max: 80, label: 'Spouse retirement age', help: 'couple only' },
+        { key: 'spouseDbStartYear', type: 'num', int: true, min: 1970, max: 2026, label: 'Spouse DB pension service start year', help: 'couple only; calendar year they joined DB pension' },
+        { key: 'spouseTfsa', type: 'num', money: true, min: 0, max: 1e9, label: 'Spouse TFSA balance', help: 'couple only' },
+        { key: 'spouseContribTfsa', type: 'num', money: true, min: 0, max: 1e7, label: 'Spouse TFSA yearly contribution', help: 'couple only' }
+    ];
+    let pendingAiImport = null;
 
     function buildAiPrompt() {
         const fieldLines = AI_FIELDS.map(f => {
@@ -132,211 +326,3 @@
         pendingAiImport = check.values;
         btn.hidden = false;
     }
-    function applyAiImport() {
-        if (!pendingAiImport) { previewAiImport(); return; }
-        const box = document.getElementById('aiImportPreview');
-        const applied = [], skipped = [];
-        const ticks = {};
-        document.querySelectorAll('#aiImportPreview .aiTick').forEach(t => { ticks[t.dataset.key] = t.checked; });
-        AI_FIELDS.forEach(f => {   // calcMode is first in the list, so the spouse sections open before their fields are set
-            if (!(f.key in pendingAiImport) || !ticks[f.key]) return;
-            const el = document.getElementById(f.key);
-            if (!el) return;
-            if (EXP.on && (f.key === 'spendAmount' || f.key === 'spendFrequency')) { skipped.push(f.label); return; }
-            const v = pendingAiImport[f.key];
-            if (f.type === 'bool') el.checked = v; else el.value = v;
-            if (f.type !== 'bool' && String(el.value) !== String(v)) { skipped.push(f.label); return; }
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            applied.push(f.label);
-        });
-        refreshCollapsibleSummaries();
-        pendingAiImport = null;
-        document.getElementById('aiApplyBtn').hidden = true;
-        document.getElementById('aiImportJson').value = '';
-        box.innerHTML = applied.length
-            ? '<div class="ai-msg good">✓ Applied ' + applied.length + ' value' + (applied.length === 1 ? '' : 's') + '. Review them in step 2, adjust anything that\'s off, then calculate.' + (skipped.length ? ' Couldn\'t set: ' + escHtml(skipped.join(', ')) + '.' : '') + '</div>'
-            : '<div class="ai-msg bad">Nothing was ticked, so nothing changed.</div>';
-        showSaveBadge('✓ Personalized — review step 2');
-    }
-
-    function showAiCard() {
-        showStep(1);
-        const sc = document.getElementById('aiShortcut'); if (sc) sc.open = true;
-        setTimeout(function () { const c = document.getElementById('aiPersonalizeCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
-    }
-
-// ============================================================
-// ENCRYPTED CLIENT FILES
-// A profile (or all saved profiles) is encrypted in this browser with a
-// passphrase, using AES-256-GCM and a key derived with PBKDF2 (600,000
-// rounds of SHA-256). The passphrase is never stored or sent anywhere.
-// The resulting .onrp file can be emailed, stored in a drive or kept on a
-// phone: without the passphrase it is unreadable, and we cannot recover it.
-// ============================================================
-(function () {
-    'use strict';
-    var FILE_FORMAT = 'onrp-encrypted', BUNDLE_FORMAT = 'onrp-bundle', KDF_ITER = 600000;
-    var AAD = new TextEncoder().encode('onrp-encrypted:1');
-    var unlocked = null; // profiles read from the last opened file
-
-    function $(id) { return document.getElementById(id); }
-    function b64(buf) {
-        var u = new Uint8Array(buf), s = '';
-        for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-        return btoa(s);
-    }
-    function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-    function cryptoOk() { return !!(window.crypto && crypto.subtle && window.isSecureContext !== false); }
-    function say(id, msg, cls) {
-        var el = $(id); if (!el) return;
-        el.className = 'ai-msg' + (cls ? ' ' + cls : '');
-        el.textContent = msg;
-    }
-    function deriveKey(pass, salt, iter) {
-        return crypto.subtle.importKey('raw', new TextEncoder().encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey'])
-            .then(function (base) {
-                return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base,
-                    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-            });
-    }
-    function encryptJson(obj, pass) {
-        var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-        return deriveKey(pass, salt, KDF_ITER).then(function (key) {
-            return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, new TextEncoder().encode(JSON.stringify(obj)));
-        }).then(function (ct) {
-            return { format: FILE_FORMAT, version: 1, cipher: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', iterations: KDF_ITER,
-                     salt: b64(salt), iv: b64(iv), data: b64(ct) };
-        });
-    }
-    function decryptFile(file, pass) {
-        if (!file || file.format !== FILE_FORMAT || file.version !== 1 || !file.salt || !file.iv || !file.data) return Promise.reject(new Error('format'));
-        var iter = Math.min(Math.max(parseInt(file.iterations, 10) || KDF_ITER, 100000), 5000000);
-        return deriveKey(pass, unb64(file.salt), iter).then(function (key) {
-            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv), additionalData: AAD }, key, unb64(file.data));
-        }).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
-    }
-    function safeName(s) {
-        return (s || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'client';
-    }
-    function saveText(name, text) {
-        var blob = new Blob([text], { type: 'application/octet-stream' });
-        var file = null;
-        try { file = new File([blob], name, { type: 'application/octet-stream' }); } catch (e) { /* older browsers */ }
-        var url = URL.createObjectURL(blob), a = document.createElement('a');
-        a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        return file;
-    }
-
-    // ---- export ----
-    function currentProfileWithResults() {
-        var p = getProfileData();
-        p.results = resultsSummary();
-        return p;
-    }
-    window.vaultExport = function () {
-        if (!cryptoOk()) { say('vaultExportMsg', 'This browser cannot encrypt here. Open the page over https (or from a normal browser) and try again.', 'bad'); return; }
-        var scope = ($('vaultScope') || {}).value || 'current';
-        var label = ($('vaultLabel').value || '').trim();
-        var p1 = $('vaultPass').value, p2 = $('vaultPass2').value;
-        if (p1.length < 10) { say('vaultExportMsg', 'Choose a passphrase of at least 10 characters (a few words works well).', 'bad'); return; }
-        if (p1 !== p2) { say('vaultExportMsg', 'The two passphrases do not match.', 'bad'); return; }
-        var profiles;
-        if (scope === 'all') {
-            var all = getAllProfiles();
-            profiles = Object.keys(all).map(function (k) { return all[k]; });
-            if (!profiles.length) { say('vaultExportMsg', 'No saved profiles to export yet. Save one first.', 'bad'); return; }
-        } else {
-            profiles = [currentProfileWithResults()];
-        }
-        var payload = { format: BUNDLE_FORMAT, version: 1, label: label, createdAt: new Date().toISOString(), profiles: profiles };
-        say('vaultExportMsg', 'Encrypting…', '');
-        encryptJson(payload, p1).then(function (enc) {
-            var name = safeName(label || (profiles.length === 1 && profiles[0].name) || 'profiles') + '-' + new Date().toISOString().slice(0, 10) + '.onrp';
-            saveText(name, JSON.stringify(enc));
-            $('vaultPass').value = ''; $('vaultPass2').value = '';
-            say('vaultExportMsg', '✓ File created: ' + name + ' (' + profiles.length + ' profile' + (profiles.length === 1 ? '' : 's') + '). Keep the passphrase somewhere safe — it cannot be recovered.', 'good');
-            showSaveBadge('Encrypted file created!');
-        }).catch(function () { say('vaultExportMsg', 'Encryption failed in this browser.', 'bad'); });
-    };
-
-    // ---- import ----
-    window.vaultOpen = function () {
-        var f = $('vaultFile').files && $('vaultFile').files[0];
-        var pass = $('vaultOpenPass').value;
-        if (!f) { say('vaultOpenMsg', 'Choose a .onrp file first.', 'bad'); return; }
-        if (!pass) { say('vaultOpenMsg', 'Enter the passphrase for this file.', 'bad'); return; }
-        if (!cryptoOk()) { say('vaultOpenMsg', 'This browser cannot decrypt here. Open the page over https (or from a normal browser) and try again.', 'bad'); return; }
-        say('vaultOpenMsg', 'Unlocking…', '');
-        f.text().then(function (txt) {
-            var file; try { file = JSON.parse(txt); } catch (e) { throw new Error('format'); }
-            return decryptFile(file, pass);
-        }).then(function (payload) {
-            if (!payload || payload.format !== BUNDLE_FORMAT || !Array.isArray(payload.profiles) || !payload.profiles.length) throw new Error('format');
-            unlocked = payload.profiles.filter(function (p) { return p && typeof p === 'object' && p.id; });
-            if (!unlocked.length) throw new Error('format');
-            $('vaultOpenPass').value = '';
-            renderUnlocked(payload);
-            say('vaultOpenMsg', '✓ Unlocked' + (payload.label ? ': ' + payload.label : '') + '.', 'good');
-        }).catch(function (e) {
-            unlocked = null; $('vaultList').innerHTML = '';
-            say('vaultOpenMsg', e && e.message === 'format' ? 'That is not a valid encrypted client file.' : 'Wrong passphrase, or the file was changed or damaged.', 'bad');
-        });
-    };
-    function esc(s) { return escHtml(s == null ? '' : s); }
-    function renderUnlocked(payload) {
-        var h = '<div class="ai-table">';
-        unlocked.forEach(function (p, i) {
-            var title = p.name ? esc(p.name) : 'Unnamed scenario';
-            var kind = p.calcMode === 'couple' ? 'Joint Profile (You + Spouse)' : 'Individual Profile';
-            h += '<div class="ai-row" style="display:block">' +
-                '<strong>' + title + '</strong><br><small>' + kind + ' | Net spend: $' + esc(p.spendAmount) + '/' + freqShort(p.spendFrequency) +
-                ' | Retire age: ' + esc(p.targetAge) + (p.results ? ' | ' + esc(resultsLine(p.results)) : '') + '</small><br>' +
-                '<span style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">' +
-                '<button type="button" style="padding:6px 12px; font-size:12px;" data-vault="load" data-i="' + i + '">Open in the form</button>' +
-                '<button type="button" class="secondary" style="padding:6px 12px; font-size:12px;" data-vault="add" data-i="' + i + '">Add to my saved profiles</button>' +
-                '</span></div>';
-        });
-        h += '</div>';
-        if (unlocked.length > 1) h += '<button type="button" class="secondary" style="margin-top:8px" data-vault="addall">Add all to my saved profiles</button>';
-        $('vaultList').innerHTML = h;
-    }
-    function addProfile(p) {
-        var all = getAllProfiles(), copy = JSON.parse(JSON.stringify(p));
-        if (all[copy.id]) { copy.id = 'Profile_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); copy.name = (copy.name ? copy.name + ' ' : '') + ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? '(importé)' : '(imported)'); }
-        copy.savedExplicitly = true; copy.explicitSavedMs = Date.now();
-        all[copy.id] = copy; putAllProfiles(all);
-        return copy;
-    }
-    document.addEventListener('click', function (e) {
-        var b = e.target.closest && e.target.closest('#vaultList button[data-vault]');
-        if (!b || !unlocked) return;
-        var act = b.getAttribute('data-vault'), i = parseInt(b.getAttribute('data-i'), 10);
-        if (act === 'load' && unlocked[i]) {
-            populateForm(unlocked[i]);
-            localStorage.setItem('onrp_profile_v1', JSON.stringify(unlocked[i]));
-            showSaveBadge('Loaded profile!'); showStep(1);
-        } else if (act === 'add' && unlocked[i]) {
-            addProfile(unlocked[i]); renderProfileManager(); showSaveBadge('Added to saved profiles');
-        } else if (act === 'addall') {
-            unlocked.forEach(addProfile); renderProfileManager(); showSaveBadge('Added to saved profiles');
-        }
-    });
-    window.vaultForget = function () {
-        unlocked = null;
-        if ($('vaultList')) $('vaultList').innerHTML = '';
-        if ($('vaultFile')) $('vaultFile').value = '';
-        say('vaultOpenMsg', 'Cleared from the screen.', '');
-    };
-    window.vaultSelfTest = function () { // used by automated tests
-        return encryptJson({ a: 1 }, 'correct horse battery').then(function (e) { return decryptFile(e, 'correct horse battery'); });
-    };
-})();
-
-</script>
-
-<style id="autoAgeCss">.yp-xfer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0;padding:6px 9px;border-radius:8px;font-size:.93em}.yp-xfer small{display:block;font-weight:400;opacity:.8}.yp-xfer em{font-style:normal;font-weight:600}.yp-xfer.out{background:#eff6ff;border-left:4px solid #2563eb;color:#1e3a8a}.yp-xfer.in{background:#ecfdf5;border-left:4px solid #16a34a;color:#166534}.yp-whtot{border-top:1px solid #cbd5e1;margin-top:8px;padding-top:6px;font-weight:700;color:#92400e}.yp-whtot b{color:#92400e}details.yp-roll{margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12.5px;color:#64748b}details.yp-roll>summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none}details.yp-roll>summary::-webkit-details-marker{display:none}details.yp-roll>summary::after{content:' ▾';color:#2563eb}details.yp-roll[open]>summary::after{content:' ▴'}.yp-rl{display:flex;justify-content:space-between;gap:8px;padding:2px 0 0 8px;color:#334155}.yp-rl.tot{border-top:1px solid #e2e8f0;margin-top:3px;padding-top:4px;font-weight:700}.yp-unlock b{display:block}.yp-ulsub{font-weight:400;font-size:12.5px;margin:4px 0 8px;color:#334155}.yp-ulh{font-size:12px;font-weight:700;color:#1e3a8a;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.03em}.yp-ul{display:flex;justify-content:space-between;gap:8px;font-weight:500;font-size:13px;color:#1e293b;padding:2px 0}.yp-ul b{display:inline;white-space:nowrap}.yp-ul.tot{border-top:1px solid #bfdbfe;margin-top:4px;padding-top:5px;font-weight:700}.yp-al.wht{font-size:12px;color:#92400e;background:#fffbeb;border-radius:8px;padding:4px 8px;margin:4px 0 0 10px}.yp-rate{display:block;font-style:normal;font-size:11px;font-weight:700;margin-top:4px;color:#64748b}.yp-rate.up{color:#15803d}.yp-rate.down{color:#b91c1c}.yp-unlock{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13px;font-weight:600}.yp-do h5{margin:12px 0 6px;font-size:13px;color:#64748b;text-transform:uppercase;letter-spacing:.04em}.yp-acct{margin:8px 0;padding:10px 12px;border:1px solid #dbe4f0;border-radius:12px;background:#fff}.yp-acct.pen{background:#f0fdf4;border-color:#bbf7d0}.yp-ah{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;color:#0f172a}.yp-ah b{color:#1e3a8a;white-space:nowrap}.yp-acct.pen .yp-ah b{color:#166534}.yp-al{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#334155;padding:3px 0 0 10px}.yp-ab{margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12.5px;color:#64748b;display:flex;justify-content:space-between}.yp-idle{font-size:12.5px;color:#64748b;margin:6px 2px}details.yp-why{margin-top:12px}details.yp-why>summary{font-size:13px;color:#2563eb;cursor:pointer;font-weight:600}.yp-top{display:flex;justify-content:space-between;align-items:center;margin-top:4px;padding:10px 12px;border-radius:12px;background:#1e3a8a;color:#fff;font-size:14px;font-weight:700}.yp-top b{font-size:17px;color:#fff}.yp-row.sub2{font-size:12px;color:#94a3b8;padding:0 0 3px 26px}.yp-row.sub2 span:first-child{flex:1}input:disabled#cppStartAge,input:disabled#oasStartAge{opacity:.45;background:#eef1f5;color:#64748b;cursor:not-allowed}label.age-off{opacity:.5}</style>
-<script id="autoAgeJs">
-try{ if(window.syncPensionType) window.syncPensionType(); }catch(e){}
-(function(){
