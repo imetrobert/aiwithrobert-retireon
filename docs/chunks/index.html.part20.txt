@@ -1,4 +1,58 @@
-[index.html lines 6431-6701; generated piece, edit index.html itself]
+[index.html lines 6383-6663; generated piece, edit index.html itself]
+
+    // ---- Optional sale of the family home during retirement (Step 1 question homeSaleDecl, Step 2 card homeSaleCard) ----
+    // Saved as homeSaleMode (no / downsize / rent), homeSaleAge, homeSalePrice, homeSaleCostPct, homeSaleOwing, homeSaleNewPrice, homeSaleBuyPct,
+    // homeSaleSaved, homeSaleNewCost, homeSaleDest (tfsa / nonreg). Prices are in today's dollars and rise with the inflation index.
+    function hsActive(p) { return !!p && (p.homeSaleMode === 'downsize' || p.homeSaleMode === 'rent'); }
+    function hsAgeEff(p) { return Math.max(Math.round(p.targetAge || 0), Math.round(parseFloat(p.homeSaleAge) || 0)); }
+    function hsNum(v) { return Math.max(0, parseFloat(v) || 0); }
+    function hsNetProceeds(p, idx) {   // net money to invest, in the sale year's dollars (never below 0)
+        const sell = hsNum(p.homeSalePrice) * idx * (1 - Math.min(100, hsNum(p.homeSaleCostPct)) / 100) - hsNum(p.homeSaleOwing);
+        const buy = p.homeSaleMode === 'downsize' ? hsNum(p.homeSaleNewPrice) * idx * (1 + Math.min(100, hsNum(p.homeSaleBuyPct)) / 100) : 0;
+        return Math.max(0, sell - buy);
+    }
+    function hsCostDelta(p, age, idx) {   // change in yearly spending from the sale year on (+ means you spend more)
+        if (!hsActive(p) || age < hsAgeEff(p)) return 0;
+        return (hsNum(p.homeSaleNewCost) - hsNum(p.homeSaleSaved)) * idx;
+    }
+    function hsMode() { const d = document.getElementById('homeSaleDecl'); return d ? d.value : 'no'; }
+    function hsProfile() {
+        const g = id => document.getElementById(id);
+        if (!g('homeSaleDecl')) return {};
+        return { homeSaleMode: hsMode(), homeSaleAge: hsNum(g('homeSaleAge').value), homeSalePrice: hsNum(g('homeSalePrice').value), homeSaleCostPct: hsNum(g('homeSaleCostPct').value),
+            homeSaleOwing: hsNum(g('homeSaleOwing').value), homeSaleNewPrice: hsNum(g('homeSaleNewPrice').value), homeSaleBuyPct: hsNum(g('homeSaleBuyPct').value),
+            homeSaleSaved: hsNum(g('homeSaleSaved').value), homeSaleNewCost: hsNum(g('homeSaleNewCost').value), homeSaleDest: g('homeSaleDest').value === 'nonreg' ? 'nonreg' : 'tfsa' };
+    }
+    function hsLoad(p) {   // called by populateFormRaw
+        const g = id => document.getElementById(id); if (!g('homeSaleDecl')) return;
+        p = p || {};
+        g('homeSaleDecl').value = (p.homeSaleMode === 'downsize' || p.homeSaleMode === 'rent') ? p.homeSaleMode : 'no';
+        const set = (id, key, dflt) => { g(id).value = (p[key] === undefined || p[key] === null) ? dflt : p[key]; };
+        set('homeSaleAge', 'homeSaleAge', 75); set('homeSalePrice', 'homeSalePrice', 700000); set('homeSaleCostPct', 'homeSaleCostPct', 5);
+        set('homeSaleOwing', 'homeSaleOwing', 0); set('homeSaleNewPrice', 'homeSaleNewPrice', 450000); set('homeSaleBuyPct', 'homeSaleBuyPct', 3);
+        set('homeSaleSaved', 'homeSaleSaved', 0); set('homeSaleNewCost', 'homeSaleNewCost', 0);
+        g('homeSaleDest').value = p.homeSaleDest === 'nonreg' ? 'nonreg' : 'tfsa';
+        hsUi();
+    }
+    function hsMoney(n) { return '$' + Math.round(n).toLocaleString('en-CA'); }
+    function hsSummary() {
+        const m = hsMode(); if (m === 'no') return '';
+        const p = hsProfile(); return 'Age ' + hsAgeEff(Object.assign({ targetAge: 0 }, p)) + ' · ' + hsMoney(hsNetProceeds(p, 1)) + ' to invest';
+    }
+    function hsUi(opened) {
+        const card = document.getElementById('homeSaleCard'); if (!card) return;
+        const m = hsMode();
+        card.style.display = m === 'no' ? 'none' : '';
+        if (m !== 'no' && opened === true && typeof setCardCollapsed === 'function') setCardCollapsed(card, false);
+        document.getElementById('hsDownRows').style.display = m === 'downsize' ? '' : 'none';
+        const pv = document.getElementById('hsPreview');
+        if (m !== 'no') {
+            const p = hsProfile(), net = hsNetProceeds(p, 1), d = hsNum(p.homeSaleNewCost) - hsNum(p.homeSaleSaved);
+            pv.innerHTML = '<span>Left to invest after the sale (today\'s dollars):</span> <b>' + hsMoney(net) + '</b><br><span>Change in your yearly spending (today\'s dollars):</span> <b>' + (d < 0 ? '−' : '+') + hsMoney(Math.abs(d)) + '</b>';
+        } else pv.innerHTML = '';
+        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
     function hsCardNote(r, summary) {
         if (!r || !(r.homeSaleNet > 0)) return '';
         const body = '<span>Home sale at age ' + r.age + ':</span> <b>' + fmtNum(r.homeSaleNet) + '</b> <span>is invested.</span>' +
@@ -225,48 +279,4 @@
         const lr = document.getElementById('expLinkRow'); if (lr && sp) lr.style.display = 'none';
         { const sr = document.getElementById('expSpRow'); if (sr) sr.hidden = !sp; }
         const lb = document.querySelector('#expLockBox .exp-lock-b'); if (lb) lb.style.display = sp ? 'none' : '';
-    }
-    function hhSwitch(to) {
-        if (!hhIsCouple() || to === HH.who) return;
-        getProfileData();
-        hhEnsureSpouse(); HH.who = to;
-        if (to === 'spouse') { HH.visited = true; HH.spouse = Object.assign({}, HH.spouse, hhPick(HH.me), { calcMode: 'couple' }); populateFormRaw(HH.spouse); }
-        else populateFormRaw(HH.me);
-        hhUi(); showStep(1);
-    }
-    function hhCap(p) {
-        const g = ((p.cppMonthlyAmt || 0) + (p.oasMonthlyAmt || 0)) * 12 + (p.ownPensionAnnual || 0);
-        const sav = (p.currentRrsp || 0) + (p.currentTfsa || 0) + (p.currentNonReg || 0) + (p.liraBalance || 0) + (p.fedDcBalance || 0) + (p.ftqBalance || 0);
-        return g + 0.04 * sav;
-    }
-    function hhShares(me, sp) {   // my share of the household spending, in whole percent
-        const a = hhCap(me), b = hhCap(sp);
-        if (!(a + b > 0)) return 50;
-        return Math.min(99, Math.max(1, Math.round(100 * a / (a + b))));
-    }
-    function hhExpenseShare(me, autoPct) {   // my share implied by "who pays" boxes in the expense list, or null
-        if (!me.expenseOn || !Array.isArray(me.expenseItems)) return null;
-        if (!me.expenseItems.some(i => i && i.pct !== null && i.pct !== undefined && i.pct !== '')) return null;
-        let tot = 0, mine = 0;
-        me.expenseItems.forEach(i => { const a = (parseFloat(i.amount) || 0) * expMult(expFreqOf(i, me.expenseFreq)), pc = (i.pct === null || i.pct === undefined || i.pct === '') ? autoPct : parseFloat(i.pct); tot += a; mine += a * Math.min(100, Math.max(0, pc)) / 100; });
-        return tot > 0 ? 100 * mine / tot : null;
-    }
-    function hhMk(p, pct, total, freq, role) {
-        const o = hhClone(p); delete o.hhSpouse;
-        return Object.assign(o, { calcMode: 'single', livesAlone: 'no', spendFrequency: freq, spendAmount: Math.round(total * pct) / 100, expenseOn: false, hhRole: role });
-    }
-    function hhPlanProfiles(opts) {
-        opts = opts || {};
-        getProfileData();
-        const me = HH.me, sp = Object.assign({}, HH.spouse, hhPick(me), { calcMode: 'couple' });
-        HH.shareAuto = hhShares(me, sp);
-        HH.expShare = hhExpenseShare(me, HH.shareAuto);
-        let pct = opts.pct != null ? opts.pct : (HH.expShare != null ? HH.expShare : (HH.split !== '' && HH.split != null ? Math.min(99, Math.max(1, parseFloat(HH.split) || HH.shareAuto)) : HH.shareAuto));
-        HH.shareMe = pct;
-        const total = opts.total != null ? opts.total : me.spendAmount, freq = opts.freq || me.spendFrequency;
-        const out = { me: hhMk(me, pct, total, freq, 'You'), sp: hhMk(sp, 100 - pct, total, freq, 'Your spouse') };
-        out.me.hhKey = 'me'; out.sp.hhKey = 'sp';
-        const ev = hhShareEvents(me, sp);
-        out.me.events = ev.a.events; out.me.recurringEvents = ev.a.recurringEvents; out.sp.events = ev.b.events; out.sp.recurringEvents = ev.b.recurringEvents;
-        return out;
     }

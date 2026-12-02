@@ -1,4 +1,55 @@
-[index.html lines 3652-4053; generated piece, edit index.html itself]
+[index.html lines 3604-3992; generated piece, edit index.html itself]
+    function updateCloudNote() {
+        const n = document.getElementById('cloudSaveNote'); if (!n) return;
+        n.textContent = cloudAvailable() ? (cloudOn() ? 'Cloud copy is on: each save also updates your cloud copy.' : 'Saved on this device only. You can turn on a cloud copy from Load scenario in the menu.') : '';
+    }
+    // Every saved scenario goes to the cloud when the copy is turned on.
+    function syncAllToCloud() {
+        const all = getAllProfiles(), ids = Object.keys(all).filter(k => all[k].savedExplicitly);
+        ids.reduce((p, k) => p.then(r => (r === 'locked' || r === 'fail') ? r : window.awrSyncPlan(all[k])), Promise.resolve('ok')).then(function (r) {
+            if (r === 'ok') showSaveBadge('Cloud copy is on: your saved scenarios are in the cloud');
+            else if (r === 'fail') showSaveBadge('Could not reach the cloud. It will sync on your next save');
+            renderProfileManager();
+        });
+    }
+    // A scenario that exists only in the cloud (saved on another device) is copied to this device, then loaded.
+    window.planAdopt = function (p) {
+        const all = getAllProfiles(); p.savedExplicitly = true; all[p.id] = p; putAllProfiles(all);
+        if (window.planCloudMark) window.planCloudMark(p);
+    };
+    function renderCloudBox() {
+        const box = document.getElementById('cloudBox'); if (!box) return;
+        updateCloudNote();
+        if (!cloudAvailable()) { box.innerHTML = ''; return; }
+        const on = cloudOn();
+        box.innerHTML = '<div class="ai-card"><label style="display:flex; gap:10px; align-items:flex-start; font-weight:600;"><input type="checkbox" id="cloudToggle" style="margin-top:4px;"' + (on ? ' checked' : '') + '><span>Also keep a copy in the cloud (to use on other devices)</span></label>' +
+            '<p class="note-text" style="margin:6px 0;">Optional. Every save goes to this device first. With this on, each save also updates an encrypted cloud copy.</p>' +
+            '<button type="button" class="secondary" id="awr-cloud-manage">Manage cloud copies</button><div id="cloudOnly"></div></div>';
+        document.getElementById('cloudToggle').onchange = function () {
+            try { localStorage.setItem(CLOUD_KEY, this.checked ? '1' : '0'); } catch (e) { /* ignore */ }
+            if (this.checked) syncAllToCloud(); else renderProfileManager();
+        };
+        document.getElementById('awr-cloud-manage').onclick = function () { if (window.awrOpenCloud) window.awrOpenCloud(); };
+        if (!window.awrCloudRows) return;
+        (on || !window.awrCloudCount ? Promise.resolve(1) : window.awrCloudCount()).then(function (n) { return n > 0 ? window.awrCloudRows() : []; }).then(function (rows) {
+            const o = document.getElementById('cloudOnly'); if (!o) return;
+            if (rows === null) {
+                o.innerHTML = '<p class="note-text" style="margin:8px 0 4px;">Unlock your cloud copies to see scenarios saved on other devices.</p><button type="button" id="cloudUnlock">Unlock cloud copies</button>';
+                document.getElementById('cloudUnlock').onclick = function () { if (window.awrOpenCloud) window.awrOpenCloud(); };
+                return;
+            }
+            const local = getAllProfiles(), only = rows.filter(r => r.p && r.p.id && !local[r.p.id]);
+            if (!only.length) return;
+            const h = document.createElement('p'); h.style.cssText = 'font-weight:600; margin:10px 0 4px;'; h.textContent = 'Only in the cloud'; o.appendChild(h);
+            only.forEach(function (r) {
+                const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:8px; align-items:center; justify-content:space-between; margin:6px 0;';
+                const nm = document.createElement('strong'); nm.textContent = r.p.name || 'Unnamed scenario';
+                const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Download and load'; bt.style.cssText = 'padding:6px 12px; font-size:12px;';
+                bt.onclick = function () { window.planAdopt(r.p); loadSpecificProfile(r.p.id); };
+                row.appendChild(nm); row.appendChild(bt); o.appendChild(row);
+            });
+        });
+    }
 
     // After a calculation the results on screen are new, so refresh the ones stored with the profile.
     function syncSavedResults() {
@@ -337,67 +388,3 @@
         if (ageNow >= 75) mult *= 1.10;
         return base * mult;
     }
-
-    // ============================================================
-    // INFLATION: spending is entered in TODAY'S dollars and grows with
-    // inflation each year so purchasing power stays constant. Modes:
-    //   none   = today's dollars, no inflation (legacy behaviour)
-    //   boc    = long-run rate (Bank of Canada 2% target; also the CPP and
-    //            CPP actuaries' ultimate assumption) every year
-    //   path   = near-term CPI path from the government actuaries (e.g.
-    //            2.1% next year) then the long-run rate
-    //   custom = your own fixed %
-    // Rates live in the Tax & Benefit Rules (inflationLongRunRate,
-    // inflationNearTermPath) so the AI update prompt can refresh them.
-    // ============================================================
-    function inflationRateForYear(p, k, rules) {
-        const mode = p.inflationMode || 'none';
-        if (mode === 'none' || k < 1) return 0;
-        const r = rules || getDefaultTaxRules();
-        const longRun = (typeof r.inflationLongRunRate === 'number') ? r.inflationLongRunRate : 0.02;
-        if (mode === 'custom') return (parseFloat(p.inflationPct) || 0) / 100;
-        if (mode === 'path') {
-            const path = Array.isArray(r.inflationNearTermPath) ? r.inflationNearTermPath : [];
-            return (k - 1 < path.length) ? path[k - 1] : longRun;
-        }
-        return longRun; // 'boc'
-    }
-    function inflationIndex(p, k, rules) {
-        let idx = 1;
-        for (let j = 1; j <= k; j++) idx *= (1 + inflationRateForYear(p, j, rules));
-        return idx;
-    }
-    // Index today's dollar tax parameters forward. Canada indexes brackets,
-    // credits and thresholds to inflation. NOT indexed: the $2,000 federal
-    // pension income amount and the withholding-tax dollar thresholds.
-    function scaleTaxRules(rules, f) {
-        if (!f || f === 1) return rules;
-        const r = Object.assign({}, rules);
-        ['fedBpaFull', 'fedBpaReduced', 'fedBpaPhaseStart', 'fedBpaPhaseEnd', 'fedAgeAmountMax', 'fedAgeAmountThreshold',
-         'onBpa', 'oasClawbackThreshold', 'onAgeAmount', 'onPensionIncomeAmount', 'onSeniorReductionThreshold',
-         'onSurtaxThreshold1', 'onSurtaxThreshold2', 'onTaxReductionBasic', 'onExtraCreditsAnnual'].forEach(k => { if (typeof r[k] === 'number') r[k] = r[k] * f; });
-        const sb = (arr) => (arr || []).map(b => ({ upTo: (b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? b.upTo : b.upTo * f, rate: b.rate }));
-        r.fedBrackets = sb(rules.fedBrackets);
-        // Ontario does not index its $150,000 and $220,000 bracket thresholds.
-        r.onBrackets = (rules.onBrackets || []).map(b => ({ upTo: (b.upTo === 150000 || b.upTo === 220000 || b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? b.upTo : b.upTo * f, rate: b.rate }));
-        return r;
-    }
-    const MONEY_FIELDS = ['splitAdj', 'rrspDraw', 'simRrsp', 'liraDraw', 'simLira', 'homeSaleNet', 'homeSaleTfsa', 'homeSaleNon', 'nonRegDraw', 'simNonReg', 'ftqDraw', 'simFtq', 'tfsaDraw', 'simTfsa',
-        'rlifTransferThisYear', 'oRrsp', 'oRlif', 'oLira', 'oBell', 'oNon', 'oFtq', 'oTfsa', 'ulBellBefore', 'ulOtherBefore', 'ulFromBell', 'ulFromOther', 'rlifUnlockedDraw', 'simRlifUnlocked', 'cppInc', 'oasIncGross', 'oasIncNet', 'pensionInc', 'otherInc', 'fedDcDraw', 'simFedDcBal', 'clawback', 'taxPaid',
-        'withholdingTax', 'whtRrsp', 'whtRlif', 'whtLira', 'whtFtq', 'actualNetTakeHome', 'reinvested', 'nonRegYieldIncome', 'extraRegWithdrawal', 'eventTotalThisYear', 'targetSpend', 'tfsaContribution', 'tfsaAnnualLimit', 'tfsaRoomLeft', 'nonRegCostBase'];
-
-    // ============================================================
-    // WITHDRAWAL PURPOSES — what each account's withdrawal was FOR.
-    // Pure attribution: it splits amounts the simulation has already
-    // decided, so it cannot change any draw, tax, balance or outcome.
-    //
-    //   income   regular living costs (after CPP/OAS/pensions)
-    //   event    a named life event (shown by name)
-    //   tax      extra drawn so after-tax cash still reaches the target —
-    //            earmark it for the tax bill
-    //   transfer money that left the account without being spent: the
-    //            planned melt-down, TFSA top-ups, or a forced RRIF/LIF
-    //            minimum above what was needed (reinvested)
-    //
-    // Each account's draw is split into pieces by the step that drew it, so
-    // the four purposes always add back to that account's draw exactly.

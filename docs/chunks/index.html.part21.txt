@@ -1,4 +1,48 @@
-[index.html lines 6702-6969; generated piece, edit index.html itself]
+[index.html lines 6664-6947; generated piece, edit index.html itself]
+    function hhSwitch(to) {
+        if (!hhIsCouple() || to === HH.who) return;
+        getProfileData();
+        hhEnsureSpouse(); HH.who = to;
+        if (to === 'spouse') { HH.visited = true; HH.spouse = Object.assign({}, HH.spouse, hhPick(HH.me), { calcMode: 'couple' }); populateFormRaw(HH.spouse); }
+        else populateFormRaw(HH.me);
+        hhUi(); showStep(1);
+    }
+    function hhCap(p) {
+        const g = ((p.cppMonthlyAmt || 0) + (p.oasMonthlyAmt || 0)) * 12 + (p.ownPensionAnnual || 0);
+        const sav = (p.currentRrsp || 0) + (p.currentTfsa || 0) + (p.currentNonReg || 0) + (p.liraBalance || 0) + (p.fedDcBalance || 0) + (p.ftqBalance || 0);
+        return g + 0.04 * sav;
+    }
+    function hhShares(me, sp) {   // my share of the household spending, in whole percent
+        const a = hhCap(me), b = hhCap(sp);
+        if (!(a + b > 0)) return 50;
+        return Math.min(99, Math.max(1, Math.round(100 * a / (a + b))));
+    }
+    function hhExpenseShare(me, autoPct) {   // my share implied by "who pays" boxes in the expense list, or null
+        if (!me.expenseOn || !Array.isArray(me.expenseItems)) return null;
+        if (!me.expenseItems.some(i => i && i.pct !== null && i.pct !== undefined && i.pct !== '')) return null;
+        let tot = 0, mine = 0;
+        me.expenseItems.forEach(i => { const a = (parseFloat(i.amount) || 0) * expMult(expFreqOf(i, me.expenseFreq)), pc = (i.pct === null || i.pct === undefined || i.pct === '') ? autoPct : parseFloat(i.pct); tot += a; mine += a * Math.min(100, Math.max(0, pc)) / 100; });
+        return tot > 0 ? 100 * mine / tot : null;
+    }
+    function hhMk(p, pct, total, freq, role) {
+        const o = hhClone(p); delete o.hhSpouse;
+        return Object.assign(o, { calcMode: 'single', livesAlone: 'no', spendFrequency: freq, spendAmount: Math.round(total * pct) / 100, expenseOn: false, hhRole: role });
+    }
+    function hhPlanProfiles(opts) {
+        opts = opts || {};
+        getProfileData();
+        const me = HH.me, sp = Object.assign({}, HH.spouse, hhPick(me), { calcMode: 'couple' });
+        HH.shareAuto = hhShares(me, sp);
+        HH.expShare = hhExpenseShare(me, HH.shareAuto);
+        let pct = opts.pct != null ? opts.pct : (HH.expShare != null ? HH.expShare : (HH.split !== '' && HH.split != null ? Math.min(99, Math.max(1, parseFloat(HH.split) || HH.shareAuto)) : HH.shareAuto));
+        HH.shareMe = pct;
+        const total = opts.total != null ? opts.total : me.spendAmount, freq = opts.freq || me.spendFrequency;
+        const out = { me: hhMk(me, pct, total, freq, 'You'), sp: hhMk(sp, 100 - pct, total, freq, 'Your spouse') };
+        out.me.hhKey = 'me'; out.sp.hhKey = 'sp';
+        const ev = hhShareEvents(me, sp);
+        out.me.events = ev.a.events; out.me.recurringEvents = ev.a.recurringEvents; out.sp.events = ev.b.events; out.sp.recurringEvents = ev.b.recurringEvents;
+        return out;
+    }
     function hhPlanFor(p, rules) {
         const ch = hhChooseAges(p, rules);
         const run = withRepeatableRandom(p.mcRepeatable && p.returnModel === 'montecarlo', () => runSimulation(p, ch.q, ch.o, rules, true));
@@ -82,6 +126,12 @@
         const pr = Object.assign({}, pl.p, extra);
         return { p: pr, q: pl.q, o: pl.o, run: withRepeatableRandom(pr.returnModel === 'montecarlo', () => runSimulation(pr, pl.q, pl.o, rules, true)) };
     }
+    // Survivor view (2026-12-01): the survivor's last year as a couple vs first year alone, in today's dollars.
+    function hhYearSnap(run, i) {
+        const r = run && run.scheduleRows && run.scheduleRows[i]; if (!r) return null;
+        const f = r.inflationIndex || 1, gov = (r.qppInc || r.cppInc || 0);
+        return { take: r.actualNetTakeHome / f, tax: (r.taxPaid || 0) / f, claw: (r.clawback || 0) / f, gov: gov / f, oas: (r.oasIncGross || 0) / f, age: r.age };
+    }
     function hhRollover(rules) {
         const A = HH.plans.me, B = HH.plans.sp, nA = A.run.scheduleRows.length, nB = B.run.scheduleRows.length;
         if (nA === nB || !nA || !nB) return;
@@ -89,9 +139,27 @@
         const D = hhRerun(HH.plans[dead], rules, { hhRollover: true }), e = D.run.endState;
         const pct = Math.min(100, Math.max(40, parseFloat(HH.survPct) || 75));
         const sv = { yr: d, need: getAnnualNetNeed(HH.me) * pct / 100, idx: e.idx, rrsp: e.rrsp, rlif: e.rlif, lira: e.lira, pool: e.pool, non: e.non, acb: e.acb, ftq: e.ftq, tfsa: e.tfsa };
+        // Survivor pension: 60% of the deceased's government pension, at most the survivor maximum, and own + survivor at
+        // most the combined cap (official 2026 maximums in getDefaultTaxRules). Uses the pre-rollover runs for the amounts.
+        try {
+            const dRow = HH.plans[dead].run.scheduleRows[d - 1] || {}, lRow = HH.plans[live].run.scheduleRows[d] || HH.plans[live].run.scheduleRows[d - 1] || {};
+            const iD = dRow.inflationIndex || 1, iL = lRow.inflationIndex || 1;
+            const deadGov = (dRow.qppInc || dRow.cppInc || 0) / iD, ownGov = (lRow.qppInc || lRow.cppInc || 0) / iL;
+            sv.govSurv = Math.max(0, Math.min(0.6 * deadGov, (rules.govSurvivorMaxMonthly || 0) * 12, (rules.govCombinedMaxMonthly || 0) * 12 - ownGov));
+            sv.ownGov = ownGov;
+        } catch (err) { sv.govSurv = 0; }
         const S = hhRerun(HH.plans[live], rules, { hhSurv: sv });
         HH.plans[dead] = D; HH.plans[live] = S; HH.prof.me = HH.plans.me.p; HH.prof.sp = HH.plans.sp.p;
-        HH.rollInfo = { dead: dead, age: e.age, year: new Date().getFullYear() + d - 1, amount: (e.rrsp + e.rlif + e.lira + e.non + e.ftq + e.tfsa) / (e.idx || 1), pct: pct };
+        HH.rollInfo = { govSurv: sv.govSurv || 0, before: hhYearSnap(HH.plans[live].run, d - 1), after: hhYearSnap(S.run, d), dead: dead, age: e.age, year: new Date().getFullYear() + d - 1, amount: (e.rrsp + e.rlif + e.lira + e.non + e.ftq + e.tfsa) / (e.idx || 1), pct: pct };
+    }
+    function hhSurvivorTable(inf, fmt) {
+        const b = inf.before, a = inf.after; if (!b || !a) return '';
+        const row = (l, x, y) => '<tr><td>' + l + '</td><td style="text-align:right">' + fmt(x) + '</td><td style="text-align:right">' + fmt(y) + '</td></tr>';
+        return '<div class="hh-status"><b>If one of you dies: the survivor\'s year before and after</b> (today\'s dollars)</div>'
+            + '<table class="sched-table" style="width:100%"><tr><th></th><th>As a couple (age ' + b.age + ')</th><th>Alone (age ' + a.age + ')</th></tr>'
+            + row('Money to spend after tax', b.take, a.take) + row('Income tax', b.tax, a.tax) + row('OAS paid back', b.claw, a.claw)
+            + row('CPP (with survivor pension)', b.gov, a.gov) + row('OAS', b.oas, a.oas) + '</table>'
+            + '<div class="hh-status">Alone, all income is taxed on one return, so tax and the OAS clawback usually rise. The survivor pension is 60% of the deceased\'s CPP, capped so the two pensions together stay under the legal maximum.</div>';
     }
     function hhSetRoll() {
         HH.roll = document.getElementById('hhRollChk').checked ? 'on' : 'off';
@@ -105,7 +173,9 @@
             + '<label for="hhSurvIn">Survivor spending (% of household)</label><input type="number" id="hhSurvIn" min="40" max="100" value="' + (HH.survPct || 75) + '" onchange="hhSetRoll()"></div>';
         if (on && inf) h += '<div class="hh-status">When the first spouse dies, their savings pass to the survivor tax-free and the survivor then covers the share of household spending set above.</div>'
             + '<div class="hh-cards"><div class="hh-card"><small>First death</small><b>' + Math.round(inf.age) + '</b><span>' + hhEsc(hhLabel(inf.dead)) + ', ' + inf.year + '</span></div>'
-            + '<div class="hh-card"><small>Passes to the survivor, tax-free</small><b>' + fmt(inf.amount) + '</b><span>in today\'s dollars</span></div></div>';
+            + '<div class="hh-card"><small>Passes to the survivor, tax-free</small><b>' + fmt(inf.amount) + '</b><span>in today\'s dollars</span></div></div>'
+            + (inf.govSurv > 0 ? '<div class="hh-card"><small>CPP survivor pension added</small><b>' + fmt(inf.govSurv) + '</b><span>a year, today\'s dollars</span></div>' : '') + '</div>'
+            + hhSurvivorTable(inf, fmt);
         return h;
     }
     function hhSiblings(hide) {
@@ -212,58 +282,4 @@
         const save = r.taxAuto - r.tax;
         out.textContent = 'Recommended: your share is ' + r.pct + '% of these expenses.' + (r.better && save > 50 ? ' Estimated tax and clawback saved over the plan, compared with the automatic split: $' + Math.round(save).toLocaleString() + '.' : ' About the same tax as the automatic split.');
         if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
-    }
-    function hhPctClamp(v) { const n = parseFloat(v); return isFinite(n) ? Math.min(100, Math.max(0, n)) : null; }
-    function hhOptimizeEvents() {
-        const rules = getTaxRules(), flat = p => (p.returnModel === 'montecarlo' ? Object.assign({}, p, { returnModel: 'flat', returnPost: p.mcAvgReturn }) : p);
-        const base = hhPlanProfiles(), owner = HH.who === 'spouse' ? 'spouse' : 'me';
-        const A = HH.me, B = Object.assign({}, HH.spouse, hhPick(HH.me), { calcMode: 'couple' });
-        const own = owner === 'me' ? A : B;
-        const n = ['events', 'recurringEvents'].reduce((t, k) => t + (own[k] || []).filter(e => e && e.amount > 0).length, 0);
-        if (!n) return null;
-        const ca = hhChooseAges(flat(base.me), rules), cb = hhChooseAges(flat(base.sp), rules);
-        const ev = q => {
-            const a = hhClone(A), b = hhClone(B), t = owner === 'me' ? a : b;
-            if (q !== null) ['events', 'recurringEvents'].forEach(k => (t[k] || []).forEach(e => { e.pct = q; }));
-            const sh = hhShareEvents(a, b);
-            const pa = flat(Object.assign({}, base.me, { events: sh.a.events, recurringEvents: sh.a.recurringEvents })), pb = flat(Object.assign({}, base.sp, { events: sh.b.events, recurringEvents: sh.b.recurringEvents }));
-            const ra = runSimulation(pa, ca.q, ca.o, rules), rb = runSimulation(pb, cb.q, cb.o, rules);
-            const sc = r => (r.depletionAge === null ? 1e6 : r.depletionAge * 1e4) + r.finalPortfolio - r.totalTaxesPaid * 0.2;
-            return { score: sc(ra) + sc(rb), tax: ra.totalTaxesPaid + ra.totalClawback + rb.totalTaxesPaid + rb.totalClawback };
-        };
-        let best = null;
-        for (let q = 0; q <= 100; q += 10) { const e = ev(q); if (!best || e.score > best.score) best = Object.assign({ pct: q }, e); }
-        for (let q = Math.max(0, best.pct - 9); q <= Math.min(100, best.pct + 9); q++) { const e = ev(q); if (e.score > best.score) best = Object.assign({ pct: q }, e); }
-        const cur = ev(null);
-        return { pct: best.pct, tax: best.tax, taxCur: cur.tax, better: best.score > cur.score + 1 };
-    }
-    function hhRecommendEvents() {
-        const out = document.getElementById('hhEvRec');
-        if (!HH.visited) { out.textContent = 'Fill in your spouse\'s details first (tap their name at the top of the page), then come back for a recommendation.'; return; }
-        let r; try { r = hhOptimizeEvents(); } catch (e) { out.textContent = 'Could not work out a recommendation yet. Check both forms are filled in.'; return; }
-        if (!r) { out.textContent = 'Add at least one life event with an amount first.'; return; }
-        for (let n = 1; n <= 10; n++) ['event', 'recur'].forEach(k => { const am = document.getElementById(k + n + 'Amount'); if (am && parseFloat(am.value) > 0) { hhSetPct(k + n + 'Pct', r.pct); const m = document.getElementById(k + n + 'Pct'); m.dispatchEvent(new Event('change', { bubbles: true })); } });
-        const save = r.taxCur - r.tax;
-        out.textContent = 'Recommended: you pay ' + r.pct + '% of the events on this form.' + (r.better && save > 50 ? ' Estimated tax and clawback saved over the plan, compared with your current split: $' + Math.round(save).toLocaleString() + '.' : ' About the same tax as your current split.');
-        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
-    }
-    function hhExpPctInput(it) {
-        if (!hhIsCouple() && !expShareMode()) return null;
-        {   // two linked boxes: what each person pays of this expense always adds up to 100% (alone mode: me and my spouse / others)
-            const cp = hhIsCouple();
-            const wrap = document.createElement('div'); wrap.className = 'ep2';
-            const mk = k => {
-                const lb = document.createElement('label'), sp = document.createElement('span'), pc = document.createElement('input');
-                sp.textContent = cp ? hhLabel(k).slice(0, 12) : (k === 'me' ? 'You' : 'Spouse / others');
-                pc.type = 'number'; pc.className = 'ep'; pc.min = '0'; pc.max = '100'; pc.step = 'any'; pc.inputMode = 'decimal'; pc.placeholder = cp ? 'Auto' : (k === 'me' ? '100' : '0');
-                pc.setAttribute('aria-label', (cp ? hhLabel(k) : (k === 'me' ? 'Your' : 'Spouse / others')) + ' pays %');
-                lb.appendChild(sp); lb.appendChild(pc); wrap.appendChild(lb); return pc;
-            };
-            const a = mk('me'), b = mk('sp');
-            const fill = () => { const v = hhPctClamp(it.pct); a.value = v === null ? '' : String(v); b.value = v === null ? '' : String(Math.round((100 - v) * 100) / 100); };
-            fill();
-            a.oninput = () => { const v = hhPctClamp(a.value); it.pct = v === null ? '' : String(v); b.value = v === null ? '' : String(Math.round((100 - v) * 100) / 100); expUpdateTotal(); };
-            b.oninput = () => { const v = hhPctClamp(b.value); it.pct = v === null ? '' : String(Math.round((100 - v) * 100) / 100); a.value = it.pct; expUpdateTotal(); };
-            return wrap;
-        }
     }

@@ -1,4 +1,68 @@
-[index.html lines 4054-4424; generated piece, edit index.html itself]
+[index.html lines 3993-4370; generated piece, edit index.html itself]
+
+    // ============================================================
+    // INFLATION: spending is entered in TODAY'S dollars and grows with
+    // inflation each year so purchasing power stays constant. Modes:
+    //   none   = today's dollars, no inflation (legacy behaviour)
+    //   boc    = long-run rate (Bank of Canada 2% target; also the CPP and
+    //            CPP actuaries' ultimate assumption) every year
+    //   path   = near-term CPI path from the government actuaries (e.g.
+    //            2.1% next year) then the long-run rate
+    //   custom = your own fixed %
+    // Rates live in the Tax & Benefit Rules (inflationLongRunRate,
+    // inflationNearTermPath) so the AI update prompt can refresh them.
+    // ============================================================
+    function inflationRateForYear(p, k, rules) {
+        const mode = p.inflationMode || 'none';
+        if (mode === 'none' || k < 1) return 0;
+        const r = rules || getDefaultTaxRules();
+        const longRun = (typeof r.inflationLongRunRate === 'number') ? r.inflationLongRunRate : 0.02;
+        if (mode === 'custom') return (parseFloat(p.inflationPct) || 0) / 100;
+        if (mode === 'path') {
+            const path = Array.isArray(r.inflationNearTermPath) ? r.inflationNearTermPath : [];
+            return (k - 1 < path.length) ? path[k - 1] : longRun;
+        }
+        return longRun; // 'boc'
+    }
+    function inflationIndex(p, k, rules) {
+        let idx = 1;
+        for (let j = 1; j <= k; j++) idx *= (1 + inflationRateForYear(p, j, rules));
+        return idx;
+    }
+    // Index today's dollar tax parameters forward. Canada indexes brackets,
+    // credits and thresholds to inflation. NOT indexed: the $2,000 federal
+    // pension income amount and the withholding-tax dollar thresholds.
+    function scaleTaxRules(rules, f) {
+        if (!f || f === 1) return rules;
+        const r = Object.assign({}, rules);
+        ['fedBpaFull', 'fedBpaReduced', 'fedBpaPhaseStart', 'fedBpaPhaseEnd', 'fedAgeAmountMax', 'fedAgeAmountThreshold',
+         'onBpa', 'oasClawbackThreshold', 'onAgeAmount', 'onPensionIncomeAmount', 'onSeniorReductionThreshold',
+         'onSurtaxThreshold1', 'onSurtaxThreshold2', 'onTaxReductionBasic', 'onExtraCreditsAnnual'].forEach(k => { if (typeof r[k] === 'number') r[k] = r[k] * f; });
+        const sb = (arr) => (arr || []).map(b => ({ upTo: (b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? b.upTo : b.upTo * f, rate: b.rate }));
+        r.fedBrackets = sb(rules.fedBrackets);
+        // Ontario does not index its $150,000 and $220,000 bracket thresholds.
+        r.onBrackets = (rules.onBrackets || []).map(b => ({ upTo: (b.upTo === 150000 || b.upTo === 220000 || b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? b.upTo : b.upTo * f, rate: b.rate }));
+        return r;
+    }
+    const MONEY_FIELDS = ['splitAdj', 'rrspDraw', 'simRrsp', 'liraDraw', 'simLira', 'homeSaleNet', 'homeSaleTfsa', 'homeSaleNon', 'nonRegDraw', 'simNonReg', 'ftqDraw', 'simFtq', 'tfsaDraw', 'simTfsa',
+        'rlifTransferThisYear', 'oRrsp', 'oRlif', 'oLira', 'oBell', 'oNon', 'oFtq', 'oTfsa', 'ulBellBefore', 'ulOtherBefore', 'ulFromBell', 'ulFromOther', 'rlifUnlockedDraw', 'simRlifUnlocked', 'cppInc', 'oasIncGross', 'oasIncNet', 'pensionInc', 'otherInc', 'fedDcDraw', 'simFedDcBal', 'clawback', 'taxPaid',
+        'withholdingTax', 'whtRrsp', 'whtRlif', 'whtLira', 'whtFtq', 'actualNetTakeHome', 'reinvested', 'nonRegYieldIncome', 'extraRegWithdrawal', 'eventTotalThisYear', 'targetSpend', 'tfsaContribution', 'tfsaAnnualLimit', 'tfsaRoomLeft', 'nonRegCostBase'];
+
+    // ============================================================
+    // WITHDRAWAL PURPOSES — what each account's withdrawal was FOR.
+    // Pure attribution: it splits amounts the simulation has already
+    // decided, so it cannot change any draw, tax, balance or outcome.
+    //
+    //   income   regular living costs (after CPP/OAS/pensions)
+    //   event    a named life event (shown by name)
+    //   tax      extra drawn so after-tax cash still reaches the target —
+    //            earmark it for the tax bill
+    //   transfer money that left the account without being spent: the
+    //            planned melt-down, TFSA top-ups, or a forced RRIF/LIF
+    //            minimum above what was needed (reinvested)
+    //
+    // Each account's draw is split into pieces by the step that drew it, so
+    // the four purposes always add back to that account's draw exactly.
     // ============================================================
     const PURPOSE_ACCOUNTS = ['rrsp', 'rlif', 'lira', 'nonReg', 'ftq', 'tfsa'];
     function attributeWithdrawalPurposes(c) {
@@ -313,60 +377,3 @@
         let lastStandardTaxable = 0, lastOasGross = 0; // final-year income, used to stack the tax-at-death on top
         let scheduleRows = [];
         const yearReturns = [];   // the market return drawn for each year of this run (used by the Monte Carlo run summary)
-
-        for (let yr = 0; yr < Math.min(50, retDuration); yr++) {
-            let currentAgeSim = p.targetAge + yr;
-            const idxY = idxAtAge(currentAgeSim);                 // price level vs today
-            const infY = infRateAtAge(currentAgeSim);             // this year's inflation
-            const taxRules = scaleTaxRules(taxRulesBase, idxY);   // brackets/credits indexed to this year
-            const annualNetNeedY = Math.max(0, ((p.hhSurv && yr >= p.hhSurv.yr) ? p.hhSurv.need : annualNetNeed) * idxY + hsCostDelta(p, currentAgeSim, idxY));          // spending target in this year's dollars
-            let spouseAgeSim = p.calcMode === 'couple' ? (p.spouseAge + (currentAgeSim - p.currentAge)) : null;
-            let rlifTransferThisYear = 0;
-            let ul = { bB: 0, oB: 0, fB: 0, fO: 0, elig: 1 };
-            if (p.hhSurv && yr === p.hhSurv.yr) {   // household mode: the first spouse has died; their savings roll over to this person tax-free
-                const sv = p.hhSurv, f = idxY / (sv.idx || 1);
-                simRrsp += sv.rrsp * f; simRlifUnlocked += sv.rlif * f; simLira += sv.lira * f; simFedDc += sv.pool * f;
-                simNonReg += sv.non * f; nonRegACB += sv.acb * f; simFtq += sv.ftq * f; simTfsa += sv.tfsa * f;
-            }
-            const tfsaLimitY = tfsaLimitAtAge(currentAgeSim);
-            tfsaRoom += tfsaLimitY + lastTfsaDraw;
-            // Sale of the family home (principal residence: no tax). The net money is added to the TFSA (up to its room) and/or the non-registered account.
-            let hsNet = 0, hsTfsa = 0, hsNon = 0;
-            if (hsActive(p) && Math.round(currentAgeSim) === hsAgeEff(p)) {
-                hsNet = hsNetProceeds(p, idxY);
-                if (hsNet > 0) {
-                    hsTfsa = (p.homeSaleDest === 'nonreg') ? 0 : Math.min(hsNet, Math.max(0, tfsaRoom));
-                    hsNon = hsNet - hsTfsa;
-                    simTfsa += hsTfsa; tfsaRoom -= hsTfsa;
-                    simNonReg += hsNon; nonRegACB += hsNon;
-                }
-            }
-            const opn = { rrsp: simRrsp, rlif: simRlifUnlocked, lira: simLira, bell: simFedDc, non: simNonReg, ftq: simFtq, tfsa: simTfsa };
-
-            // DB pension only pays out once the spouse has actually reached her
-            // own retirement age, and the ~15% CPP-coordination cut only
-            // applies for the years she's actually 65+ — both now evaluated
-            // fresh every year against her own age, not the household's.
-            let annualDb = 0;
-            if (baseAnnualDb > 0 && spouseAgeSim !== null && spouseAgeSim >= spouseRetAge) {
-                annualDb = spouseAgeSim >= 65 ? baseAnnualDb * 0.85 : baseAnnualDb;
-                if (inflOn) {
-                    // Salary is in today's dollars, so the pension starts at the price level of
-                    // her retirement year, then is indexed at only a share of inflation
-                    // (DB pension indexation is partial; default 50% of inflation).
-                    const kStart = Math.max(0, spouseRetAge - p.spouseAge);
-                    let f = inflationIndex(p, kStart, taxRulesBase);
-                    const share = ((p.dbIndexPct ?? 50) / 100);
-                    for (let j = 1; j <= Math.max(0, spouseAgeSim - spouseRetAge); j++) f *= (1 + share * inflationRateForYear(p, kStart + j, taxRulesBase));
-                    annualDb *= f;
-                }
-            }
-
-            // Your own defined-benefit pension: starts at its start age (or today if already paying), amount entered in
-            // today's dollars and then indexed at only a share of inflation. Counts as pension income like the spouse's plan.
-            if ((p.ownPensionAnnual || 0) > 0 && currentAgeSim >= (p.ownPensionStartAge || p.targetAge)) {
-                let ownPension = p.ownPensionAnnual;
-                if (inflOn) {
-                    const effStart = Math.max(p.ownPensionStartAge || p.targetAge, p.currentAge);
-                    const kStartOwn = Math.max(0, effStart - p.currentAge);
-                    let fo = inflationIndex(p, kStartOwn, taxRulesBase);

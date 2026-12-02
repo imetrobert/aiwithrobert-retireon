@@ -1,4 +1,58 @@
-[index.html lines 7232-7558; generated piece, edit index.html itself]
+[index.html lines 7210-7517; generated piece, edit index.html itself]
+    function oiRange() {   // first and last year of the list, from the ages in Steps 1 and 3
+        const cur = parseInt(document.getElementById('currentAge').value, 10);
+        const ret = document.getElementById('alreadyRetired').checked ? cur : parseInt(document.getElementById('targetAge').value, 10);
+        const end = parseInt(document.getElementById('lifeExpectancy').value, 10);
+        if (!(cur > 0) || !(ret >= cur) || !(end >= ret) || end - ret > 80) return null;
+        return { cur: cur, start: ret, end: end, year: new Date().getFullYear() };
+    }
+    function oiClean(list) {
+        const o = {};
+        if (list && typeof list === 'object') Object.keys(list).forEach(k => {
+            const a = parseInt(k, 10), v = Math.round((parseFloat(list[k]) || 0) * 100) / 100;
+            if (a >= 0 && a <= 130 && v > 0) o[a] = v;
+        });
+        return o;
+    }
+    function oiMoney(n) { return '$' + Math.round(n).toLocaleString('en-CA'); }
+    function oiDeclared() { const d = document.getElementById('otherIncDecl'); return !!d && d.value === 'yes'; }
+    function oiTotal(list, r) {
+        let t = 0, n = 0;
+        if (r) for (let a = r.start; a <= r.end; a++) { const v = parseFloat(list[a]) || 0; if (v > 0) { t += v; n++; } }
+        return { total: t, years: n };
+    }
+    function oiSummary() {
+        if (!oiDeclared()) return '';
+        if (OI.on) return 'Year by year';
+        const v = parseFloat(document.getElementById('otherIncAmt').value) || 0;
+        return v > 0 ? oiMoney(v) + ' a year' : 'Not used';
+    }
+    function oiLoad(p) {   // called by populateFormRaw
+        const d = document.getElementById('otherIncDecl'); if (!d) return;
+        d.value = (p && p.otherIncOn) ? 'yes' : 'no';
+        document.getElementById('otherIncAmt').value = Math.max(0, parseFloat(p && p.otherIncAmt) || 0);
+        document.getElementById('otherIncBasis').value = (p && p.otherIncBasis === 'year') ? 'year' : 'today';
+        const list = oiClean(p && p.otherIncList);
+        OI = { on: !!(p && p.otherIncListOn) && Object.keys(list).length > 0, list: list };
+        oiDraft = null;
+        oiUi();
+    }
+    function oiUi(opened) {
+        const card = document.getElementById('otherIncCard'); if (!card) return;
+        const yes = oiDeclared();
+        card.style.display = yes ? '' : 'none';
+        if (yes && opened === true && typeof setCardCollapsed === 'function') setCardCollapsed(card, false);
+        document.getElementById('otherIncAmt').disabled = OI.on;
+        document.getElementById('oiLinkRow').style.display = OI.on ? 'none' : '';
+        document.getElementById('oiLockBox').hidden = !OI.on;
+        if (OI.on) {
+            const t = oiTotal(OI.list, oiRange());
+            document.getElementById('oiLockText').textContent = 'Your year-by-year list adds up to ' + oiMoney(t.total) + ' over ' + t.years + (t.years === 1 ? ' year.' : ' years.');
+        }
+        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    ['currentAge', 'targetAge', 'lifeExpectancy', 'alreadyRetired'].forEach(id => { const e = document.getElementById(id); if (e) { e.addEventListener('change', () => { if (OI.on) oiUi(); }); } });
     function oiStop() {
         OI.on = false; oiDraft = null; closeOi(); oiUi();
         try { saveProfileProgress(); } catch (e) { /* ignore */ }
@@ -252,77 +306,4 @@
         if (f.type === 'bool') return v ? ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? 'Oui' : 'Yes') : ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? 'Non' : 'No');
         if (f.type === 'enum') return String(v);
         return f.money ? '$' + Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100) + (/Pct$/.test(f.key) ? '%' : '');
-    }
-    function aiCurrent(f) {
-        const el = document.getElementById(f.key);
-        if (!el) return null;
-        if (f.type === 'bool') return el.checked;
-        if (f.type === 'enum') return el.value;
-        const n = parseFloat(el.value);
-        return isNaN(n) ? null : n;
-    }
-    function extractJsonObject(raw) {
-        const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
-        if (a < 0 || b <= a) return null;
-        return raw.slice(a, b + 1);
-    }
-    function validateAiImport(obj) {
-        const errors = [], values = {}, ignored = [];
-        if (!obj || typeof obj !== 'object') return { errors: ['that is not a profile'] };
-        if (obj.format !== AI_FORMAT) return { errors: ['it is missing "format": "' + AI_FORMAT + '" — ask the AI to follow the format exactly'] };
-        if (obj.version !== 1) errors.push('unsupported version ' + obj.version);
-        const pr = obj.profile;
-        if (!pr || typeof pr !== 'object') return { errors: ['there is no "profile" section'] };
-        Object.keys(pr).forEach(k => { if (!AI_FIELDS.some(f => f.key === k)) ignored.push(k); });
-        AI_FIELDS.forEach(f => {
-            let v = pr[f.key];
-            if (v === undefined || v === null || v === '') return;
-            if (f.type === 'bool') {
-                if (typeof v !== 'boolean') { errors.push(f.key + ' must be true or false'); return; }
-            } else if (f.type === 'enum') {
-                if (typeof v !== 'string' || f.values.indexOf(v) < 0) { errors.push(f.key + ' must be one of ' + f.values.join(', ')); return; }
-            } else {
-                if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) v = Number(v);
-                if (typeof v !== 'number' || !isFinite(v)) { errors.push(f.key + ' must be a number'); return; }
-                if (f.int) v = Math.round(v);
-                if (v < f.min || v > f.max) { errors.push(f.key + ' must be between ' + f.min + ' and ' + f.max); return; }
-            }
-            values[f.key] = v;
-        });
-        return { errors, values, ignored };
-    }
-    function loadAiFile(input) {
-        const file = input.files && input.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function () { document.getElementById('aiImportJson').value = String(reader.result || ''); previewAiImport(); };
-        reader.readAsText(file);
-        input.value = '';
-    }
-    function previewAiImport() {
-        const box = document.getElementById('aiImportPreview'), btn = document.getElementById('aiApplyBtn');
-        pendingAiImport = null; btn.hidden = true;
-        const raw = document.getElementById('aiImportJson').value.trim();
-        if (!raw) { box.innerHTML = '<div class="ai-msg bad">Paste the AI\'s answer first.</div>'; return; }
-        const txt = extractJsonObject(raw);
-        let obj = null;
-        try { obj = txt ? JSON.parse(txt) : null; } catch (e) { obj = null; }
-        if (!obj) { box.innerHTML = '<div class="ai-msg bad">I couldn\'t read that as JSON. Copy the whole code block the AI gave you, from the { to the }.</div>'; return; }
-        const check = validateAiImport(obj);
-        if (check.errors.length) { box.innerHTML = '<div class="ai-msg bad">Nothing was imported: ' + escHtml(check.errors.join('; ')) + '.</div>'; return; }
-        const keys = Object.keys(check.values);
-        if (!keys.length) { box.innerHTML = '<div class="ai-msg bad">The answer had no usable fields.</div>'; return; }
-        let h = '<div class="ai-msg">Tick what you want to apply. Your current value is shown for comparison.</div><div class="ai-table">';
-        AI_FIELDS.forEach(f => {
-            if (!(f.key in check.values)) return;
-            const cur = aiCurrent(f), inc = check.values[f.key];
-            h += '<label class="ai-row"><input type="checkbox" class="aiTick" data-key="' + f.key + '" checked><span class="ai-lbl">' + escHtml((window.QCRP_I18N && QCRP_I18N.lang === 'fr' && QCRP_I18N.aiFr[f.key]) ? QCRP_I18N.aiFr[f.key][0] : f.label) +
-                '</span><span class="ai-now">' + escHtml(aiFmt(f, cur)) + '</span><span class="ai-arrow">→</span><strong class="ai-new">' + escHtml(aiFmt(f, inc)) + '</strong></label>';
-        });
-        h += '</div>';
-        if (typeof obj.notes === 'string' && obj.notes.trim()) h += '<div class="ai-msg note">AI\'s notes: ' + escHtml(obj.notes.slice(0, 400)) + '</div>';
-        if (check.ignored.length) h += '<div class="ai-msg note">Ignored (not part of this calculator): ' + escHtml(check.ignored.slice(0, 12).join(', ')) + '</div>';
-        box.innerHTML = h;
-        pendingAiImport = check.values;
-        btn.hidden = false;
     }

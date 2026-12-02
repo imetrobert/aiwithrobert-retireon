@@ -1,4 +1,61 @@
-[index.html lines 4425-4765; generated piece, edit index.html itself]
+[index.html lines 4371-4723; generated piece, edit index.html itself]
+
+        for (let yr = 0; yr < Math.min(50, retDuration); yr++) {
+            let currentAgeSim = p.targetAge + yr;
+            const idxY = idxAtAge(currentAgeSim);                 // price level vs today
+            const infY = infRateAtAge(currentAgeSim);             // this year's inflation
+            const taxRules = scaleTaxRules(taxRulesBase, idxY);   // brackets/credits indexed to this year
+            const annualNetNeedY = Math.max(0, ((p.hhSurv && yr >= p.hhSurv.yr) ? p.hhSurv.need : annualNetNeed) * idxY + hsCostDelta(p, currentAgeSim, idxY));          // spending target in this year's dollars
+            let spouseAgeSim = p.calcMode === 'couple' ? (p.spouseAge + (currentAgeSim - p.currentAge)) : null;
+            let rlifTransferThisYear = 0;
+            let ul = { bB: 0, oB: 0, fB: 0, fO: 0, elig: 1 };
+            if (p.hhSurv && yr === p.hhSurv.yr) {   // household mode: the first spouse has died; their savings roll over to this person tax-free
+                const sv = p.hhSurv, f = idxY / (sv.idx || 1);
+                simRrsp += sv.rrsp * f; simRlifUnlocked += sv.rlif * f; simLira += sv.lira * f; simFedDc += sv.pool * f;
+                simNonReg += sv.non * f; nonRegACB += sv.acb * f; simFtq += sv.ftq * f; simTfsa += sv.tfsa * f;
+            }
+            const tfsaLimitY = tfsaLimitAtAge(currentAgeSim);
+            tfsaRoom += tfsaLimitY + lastTfsaDraw;
+            // Sale of the family home (principal residence: no tax). The net money is added to the TFSA (up to its room) and/or the non-registered account.
+            let hsNet = 0, hsTfsa = 0, hsNon = 0;
+            if (hsActive(p) && Math.round(currentAgeSim) === hsAgeEff(p)) {
+                hsNet = hsNetProceeds(p, idxY);
+                if (hsNet > 0) {
+                    hsTfsa = (p.homeSaleDest === 'nonreg') ? 0 : Math.min(hsNet, Math.max(0, tfsaRoom));
+                    hsNon = hsNet - hsTfsa;
+                    simTfsa += hsTfsa; tfsaRoom -= hsTfsa;
+                    simNonReg += hsNon; nonRegACB += hsNon;
+                }
+            }
+            const opn = { rrsp: simRrsp, rlif: simRlifUnlocked, lira: simLira, bell: simFedDc, non: simNonReg, ftq: simFtq, tfsa: simTfsa };
+
+            // DB pension only pays out once the spouse has actually reached her
+            // own retirement age, and the ~15% CPP-coordination cut only
+            // applies for the years she's actually 65+ — both now evaluated
+            // fresh every year against her own age, not the household's.
+            let annualDb = 0;
+            if (baseAnnualDb > 0 && spouseAgeSim !== null && spouseAgeSim >= spouseRetAge) {
+                annualDb = spouseAgeSim >= 65 ? baseAnnualDb * 0.85 : baseAnnualDb;
+                if (inflOn) {
+                    // Salary is in today's dollars, so the pension starts at the price level of
+                    // her retirement year, then is indexed at only a share of inflation
+                    // (DB pension indexation is partial; default 50% of inflation).
+                    const kStart = Math.max(0, spouseRetAge - p.spouseAge);
+                    let f = inflationIndex(p, kStart, taxRulesBase);
+                    const share = ((p.dbIndexPct ?? 50) / 100);
+                    for (let j = 1; j <= Math.max(0, spouseAgeSim - spouseRetAge); j++) f *= (1 + share * inflationRateForYear(p, kStart + j, taxRulesBase));
+                    annualDb *= f;
+                }
+            }
+
+            // Your own defined-benefit pension: starts at its start age (or today if already paying), amount entered in
+            // today's dollars and then indexed at only a share of inflation. Counts as pension income like the spouse's plan.
+            if ((p.ownPensionAnnual || 0) > 0 && currentAgeSim >= (p.ownPensionStartAge || p.targetAge)) {
+                let ownPension = p.ownPensionAnnual;
+                if (inflOn) {
+                    const effStart = Math.max(p.ownPensionStartAge || p.targetAge, p.currentAge);
+                    const kStartOwn = Math.max(0, effStart - p.currentAge);
+                    let fo = inflationIndex(p, kStartOwn, taxRulesBase);
                     const shareOwn = ((p.ownPensionIndexPct ?? 50) / 100);
                     for (let j = 1; j <= Math.max(0, currentAgeSim - effStart); j++) fo *= (1 + shareOwn * inflationRateForYear(p, kStartOwn + j, taxRulesBase));
                     ownPension *= fo;
@@ -63,6 +120,9 @@
                 cppInc += pensionAmt(p.spouseCppMonthlyAmt, p.spouseCppStartAge, spouseAgeSim) * idxY;
                 oasIncGross += oasAmt(p.spouseOasMonthlyAmt, p.spouseOasStartAge, spouseAgeSim) * idxY;
             }
+
+            // Household mode: from the first death, the survivor also gets the CPP survivor pension (hhRollover sets govSurv, in today's dollars).
+            if (p.hhSurv && p.hhSurv.govSurv && yr >= p.hhSurv.yr) cppInc += p.hhSurv.govSurv * idxY;
 
             // Other income the user expects (work, rental, business): taxed as ordinary income, not pension income.
             let otherIncY = 0;
@@ -292,51 +352,3 @@
             let taxPaid = taxResult.totalTax;
             let yearClawback = tcResult.clawback;
             let oasIncNet = oasIncGross - yearClawback;
-
-            // combinedTargetThisYear = regular living expenses + any lump-sum
-            // event cost. Comparing against this (not just annualNetNeed)
-            // matters once an event is present — otherwise the cash drawn to
-            // fund a wedding or health crisis would look like unwanted
-            // "surplus" and get redirected back into the TFSA below instead
-            // of actually being spent on the event.
-            let combinedTargetThisYear = annualNetNeedY + eventTotalThisYear;
-
-            // Cash actually in the household's hands differs from standardTaxable
-            // only for the non-reg draw: the FULL nonRegDraw is real cash received
-            // (principal + gain), even though only the gain portion was taxable.
-            let totalCashReceived = rrspDraw + rlifUnlockedDraw + liraDraw + nonRegDraw + ftqDraw + totalPublicPens + gisIncY;
-            let netCashFromTaxableSources = (totalCashReceived - taxPaid) - yearClawback;
-            // eventTfsaDraw was already received (tax-free) and counts toward
-            // meeting this year's combined target before the regular TFSA
-            // gap-fill draw is sized.
-            let remainingNeed = Math.max(0, combinedTargetThisYear - netCashFromTaxableSources - eventTfsaDraw);
-
-            // Gap-fill: after tax, spending may still fall short of the target.
-            // The gap is filled from the non-registered account (grossed up for
-            // the tax its own gains create) and/or the TFSA, in the order chosen
-            // by p.taxFundingOrder. Non-registered money is only ever drawn up to
-            // what is actually left in the account this year (balance minus what
-            // the regular waterfall and any life event already took).
-            // Purposes only: how much of the non-registered top-ups were to close the after-tax gap vs to refill the TFSA.
-            let tuPurpose = 'gap';
-            let nonRegGapExtra = 0, nonRegRefillExtra = 0;
-            const topUpFromNonReg = (gapNet, maxExtraTaxable) => {
-                let avail = Math.max(0, simNonReg - (nonRegDraw - eventNonRegDraw));
-                if (maxExtraTaxable !== undefined && isFinite(maxExtraTaxable)) avail = Math.min(avail, maxExtraTaxable / Math.max(cgRatio, 1e-9));
-                if (gapNet <= 1 || avail <= 0) return;
-                // Solve exactly (bisection against the real tax engine) for the extra
-                // non-registered withdrawal whose AFTER-TAX proceeds cover the gap.
-                const baseNet = netCashFromTaxableSources;
-                const evalExtra = (extra) => {
-                    const nd = nonRegDraw + extra;
-                    const std = rrspDraw + rlifUnlockedDraw + liraDraw + nd * cgRatio + ftqDraw + totalPublicPens + nonRegYieldIncome;
-                    const tc = taxAndClawback(std);
-                    const cash = rrspDraw + rlifUnlockedDraw + liraDraw + nd + ftqDraw + totalPublicPens + gisIncY;
-                    return { nd, std, tc, net: (cash - tc.tax.totalTax) - tc.clawback };
-                };
-                let extra;
-                if (evalExtra(avail).net - baseNet < gapNet) {
-                    extra = avail; // even everything left can't close the gap
-                } else {
-                    let lo = 0, hi = avail;
-                    for (let iter = 0; iter < 60; iter++) {

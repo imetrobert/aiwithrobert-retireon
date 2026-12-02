@@ -1,4 +1,62 @@
-[index.html lines 2551-2945; generated piece, edit index.html itself]
+[index.html lines 2496-2864; generated piece, edit index.html itself]
+
+    function populateTaxRulesForm() {
+        const r = getTaxRules();
+        document.getElementById('rulesVerifiedDateLabel').innerText = r.verifiedDate;
+        document.getElementById('updatePromptText').value = buildUpdatePrompt();
+        document.getElementById('ruleFedBpaFull').value = r.fedBpaFull;
+        document.getElementById('ruleFedBpaReduced').value = r.fedBpaReduced;
+        document.getElementById('ruleFedBpaPhaseStart').value = r.fedBpaPhaseStart;
+        document.getElementById('ruleFedBpaPhaseEnd').value = r.fedBpaPhaseEnd;
+        document.getElementById('ruleFedT1').value = r.fedBrackets[0].upTo;
+        document.getElementById('ruleFedR1').value = r.fedBrackets[0].rate;
+        document.getElementById('ruleFedT2').value = r.fedBrackets[1].upTo;
+        document.getElementById('ruleFedR2').value = r.fedBrackets[1].rate;
+        document.getElementById('ruleFedT3').value = r.fedBrackets[2].upTo;
+        document.getElementById('ruleFedR3').value = r.fedBrackets[2].rate;
+        document.getElementById('ruleFedT4').value = r.fedBrackets[3].upTo;
+        document.getElementById('ruleFedR4').value = r.fedBrackets[3].rate;
+        document.getElementById('ruleFedR5').value = r.fedBrackets[4].rate;
+        document.getElementById('ruleFedCreditRate').value = r.fedCreditRate;
+        document.getElementById('ruleFedAgeMax').value = r.fedAgeAmountMax;
+        document.getElementById('ruleFedAgeThreshold').value = r.fedAgeAmountThreshold;
+        document.getElementById('ruleFedAgeReduction').value = r.fedAgeAmountReductionRate;
+        document.getElementById('ruleFedPensionMax').value = r.fedPensionAmountMax;
+        document.getElementById('ruleOnBpa').value = r.onBpa;
+        document.getElementById('ruleOnT1').value = r.onBrackets[0].upTo;
+        document.getElementById('ruleOnR1').value = r.onBrackets[0].rate;
+        document.getElementById('ruleOnT2').value = r.onBrackets[1].upTo;
+        document.getElementById('ruleOnR2').value = r.onBrackets[1].rate;
+        document.getElementById('ruleOnT3').value = r.onBrackets[2].upTo;
+        document.getElementById('ruleOnR3').value = r.onBrackets[2].rate;
+        document.getElementById('ruleOnT4').value = r.onBrackets[3].upTo;
+        document.getElementById('ruleOnR4').value = r.onBrackets[3].rate;
+        document.getElementById('ruleOnR5').value = r.onBrackets[4].rate;
+        document.getElementById('ruleOnCreditRate').value = r.onCreditRate;
+        document.getElementById('ruleOnExtra').value = r.onExtraCreditsAnnual;
+        document.getElementById('ruleOasThreshold').value = r.oasClawbackThreshold;
+        document.getElementById('ruleOasRate').value = r.oasClawbackRate;
+        document.getElementById('ruleOnAgeAmt').value = r.onAgeAmount;
+        document.getElementById('ruleOnRetAmt').value = r.onPensionIncomeAmount;
+        document.getElementById('ruleOnSeniorThreshold').value = r.onSeniorReductionThreshold;
+        document.getElementById('ruleOnSeniorRate').value = r.onSeniorReductionRate;
+        document.getElementById('ruleOnSurtaxT1').value = r.onSurtaxThreshold1;
+        document.getElementById('ruleOnSurtaxR1').value = r.onSurtaxRate1;
+        document.getElementById('ruleOnSurtaxT2').value = r.onSurtaxThreshold2;
+        document.getElementById('ruleOnSurtaxR2').value = r.onSurtaxRate2;
+        document.getElementById('ruleOnReduction').value = r.onTaxReductionBasic;
+        document.getElementById('ruleRrifMin95').value = r.rrifMinRate95Plus;
+        document.getElementById('ruleFedLifRefRate').value = r.fedLifReferenceRate;
+        document.getElementById('ruleWhTier1').value = r.withholdingTier1Max;
+        document.getElementById('ruleWhTier2').value = r.withholdingTier2Max;
+        document.getElementById('ruleWhFed1').value = r.withholdingFedRate1;
+        document.getElementById('ruleWhFed2').value = r.withholdingFedRate2;
+        document.getElementById('ruleWhFed3').value = r.withholdingFedRate3;
+        document.getElementById('ruleWhProv').value = r.withholdingProvRate;
+        document.getElementById('ruleInflLong').value = r.inflationLongRunRate;
+        document.getElementById('ruleInflNear').value = (r.inflationNearTermPath || []).join(', ');
+        let gridHtml = '';
+        for (let a = 71; a <= 94; a++) {
             const v = (r.rrifMinRates && r.rrifMinRates[String(a)] !== undefined) ? r.rrifMinRates[String(a)] : '';
             gridHtml += '<div><label style="font-size:11px; margin:0;">Age ' + a + '</label><input type="number" id="ruleRrifMin_' + a + '" step="0.0001" value="' + v + '" style="padding:6px; font-size:13px;"></div>';
         }
@@ -310,87 +368,3 @@
     // by comparing tax on that income vs. $1,000 more. Used only to gross up
     // a top-up withdrawal (see the "second-pass top-up" below) so the tax
     // the top-up itself generates doesn't reopen the gap it's meant to close.
-    function estimateMarginalRate(taxableIncome, age, rules) {
-        const t1 = calculateTax(taxableIncome, age, 0, rules).totalTax;
-        const t2 = calculateTax(taxableIncome + 1000, age, 0, rules).totalTax;
-        return Math.max(0, Math.min(0.60, (t2 - t1) / 1000));
-    }
-
-    // OSFI maximum annual LIF/RLIF withdrawal, as a fraction of the January 1
-    // balance, for federally regulated (PBSA) plans. Annuity-due factor to
-    // age 90: first 15 years discounted at the published reference rate,
-    // remaining years at 6%; maximum = 1 / factor, 100% at age 89+.
-    // Reproduces OSFI's published 2026 figures exactly (age 55 = 5.2096%,
-    // 60 = 5.5304%, 65 = 6.0272%, 70 = 6.8508%). The reference rate is reset
-    // each year (2026 = 3.49%) — editable under Tax & Benefit Rules.
-    function federalLifMaxPct(age, refRate) {
-        const n = 90 - Math.floor(age);
-        if (n <= 1) return 1;
-        const r1 = (typeof refRate === 'number') ? refRate : 0.0349, r2 = 0.06;
-        let pv = 0;
-        for (let t = 0; t < n; t++) {
-            pv += t <= 15 ? Math.pow(1 + r1, -t) : Math.pow(1 + r1, -15) * Math.pow(1 + r2, -(t - 15));
-        }
-        return 1 / pv;
-    }
-
-    // Ontario maximum annual LIF payment as a fraction of the January 1 balance (FSRA, post-2008 LIF):
-    // annuity-due factor to the end of the year the owner turns 90, at 6% (the published reference
-    // rate stays below 6%, so the table is fixed). Age 55 = 6.452%, 65 = 7.255%, 75 = 9.335%, 90 = 100%.
-    // Ontario also lets the payment be the previous year's investment return if that is higher;
-    // this planner uses the table only (a conservative cap).
-    function ontarioLifMaxPct(age) {
-        return federalLifMaxPct(Math.floor(age) - 1, 0.06);
-    }
-
-    function rrifMinFactor(age, rules) {
-        if (age < 71) return 1 / (90 - age);
-        const r = rules || getDefaultTaxRules();
-        const a = Math.floor(age);
-        if (a >= 95) return (typeof r.rrifMinRate95Plus === 'number') ? r.rrifMinRate95Plus : 0.20;
-        const t = r.rrifMinRates || {};
-        const v = (t[a] !== undefined) ? t[a] : t[String(a)];
-        if (typeof v === 'number') return v;
-        return getDefaultTaxRules().rrifMinRates[String(a)] ?? 0.20;
-    }
-
-    // Withholding tax: what your financial institution deducts IMMEDIATELY
-    // and remits to CRA at the moment of a lump-sum registered
-    // withdrawal (RRSP/RRIF/LIF above its minimum, or FTQ). It's a
-    // prepayment credited against the year's real tax bill (already in
-    // "Est. Tax" below) — it doesn't add to what you owe, but it does mean
-    // less cash lands in your account the moment you withdraw. Combined
-    // Ontario rates (federal tiers only, no provincial withholding, per
-    // CRA): 10% up to $5,000, 20% from $5,001–$15,000, 30% above
-    // $15,000, applied to the WHOLE payment (not marginally). Applied per
-    // account/institution, since different accounts (LIRA, personal RRSP,
-    // FTQ) are usually held separately and each institution withholds based
-    // only on what IT is paying out.
-    function calcWithholdingTax(amount, rules) {
-        if (amount <= 0) return 0;
-        const r = rules || getDefaultTaxRules();
-        const fed = amount <= r.withholdingTier1Max ? r.withholdingFedRate1
-                  : amount <= r.withholdingTier2Max ? r.withholdingFedRate2
-                  : r.withholdingFedRate3;
-        return amount * (fed + (r.withholdingProvRate || 0));
-    }
-
-    function randomNormal(mean, stdDev) {
-        let u = 0, v = 0;
-        while (u === 0) u = Math.random();
-        while (v === 0) v = Math.random();
-        return mean + Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v) * stdDev;
-    }
-
-    window.onload = function() {
-        toggleRlifBlock();
-        updateSpendFrequencyLabel();
-        updateMainRulesDateLabel();
-        // Always start a genuinely fresh session: clear the pointer to
-        // whatever was last calculated so a new scenario gets its own id
-        // instead of silently overwriting last session's save when it's
-        // eventually calculated. Archived scenarios in "Manage Saved
-        // Profiles" are untouched — this only clears the "what am I
-        // currently editing" pointer.
-        localStorage.removeItem('onrp_profile_v1');
-    };

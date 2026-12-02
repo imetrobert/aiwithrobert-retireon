@@ -1,4 +1,49 @@
-[index.html lines 6211-6430; generated piece, edit index.html itself]
+[index.html lines 6172-6382; generated piece, edit index.html itself]
+
+    // Bar chart for the results top: one stacked bar per year, one colour per account you withdraw from that year,
+    // the year's total above the bar. Wider than the screen on purpose: it scrolls sideways (bars keep a readable width).
+    const WD_COLORS = { rrsp: '#2563eb', rlif: '#60a5fa', lira: '#7c3aed', nonReg: '#f59e0b', ftq: '#ef4444', tfsa: '#16a34a' };
+    function withdrawChartSvg(list, ACCS, PA, OA, pn) {
+        if (!list.length) return '';
+        // Solid lines where the government pensions start (they pay part of the spending, so withdrawals drop after them)
+        const startLine = (age) => { const i = list.findIndex(r => r.age === Math.round(age)); return i > 0 ? i : -1; };
+        const iQ = startLine(PA), iO = startLine(OA);
+        const marks = [];
+        if (iQ > 0 && iQ === iO) marks.push({ i: iQ, label: pn + ' + OAS start' });
+        else { if (iQ > 0) marks.push({ i: iQ, label: pn + ' starts' }); if (iO > 0) marks.push({ i: iO, label: 'OAS starts' }); }
+        marks.sort((m1, m2) => m1.i - m2.i);
+        const BW = 30, GAP = 5, padL = 6, padR = 6, padT = marks.length ? 44 : 24, padB = 22, H = 190;
+        const n = list.length, W = padL + padR + n * BW + (n - 1) * GAP;
+        const totals = list.map(r => ACCS.reduce((t, a) => t + Math.max(0, r[a[2]] || 0), 0));
+        const maxV = Math.max.apply(null, totals.concat([1]));
+        const plotH = H - padT - padB;
+        const used = ACCS.filter(a => list.some(r => Math.round(r[a[2]] || 0) > 0));
+        let bars = '';
+        list.forEach((r, i) => {
+            const x = padL + i * (BW + GAP);
+            let yBase = H - padB;
+            used.forEach(a => {
+                const v = Math.max(0, r[a[2]] || 0);
+                if (Math.round(v) <= 0) return;
+                const hh = Math.max(1, plotH * v / maxV);
+                yBase -= hh;
+                bars += '<rect x="' + x + '" y="' + yBase.toFixed(1) + '" width="' + BW + '" height="' + hh.toFixed(1) + '" fill="' + WD_COLORS[a[0]] + '"><title>' + a[1] + ': ' + fmtNum(v) + '</title></rect>';
+            });
+            bars += '<rect class="wd-hit" x="' + (x - GAP / 2) + '" y="0" width="' + (BW + GAP) + '" height="' + H + '" fill="transparent" style="cursor:pointer" role="button" tabindex="0" aria-label="Age ' + r.age + ': show the details" onclick="goToYear(' + Math.round(r.age) + ')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();goToYear(' + Math.round(r.age) + ')}"/>' +
+                '<text class="wd-total" x="' + (x + BW / 2) + '" y="' + (yBase - 5).toFixed(1) + '" font-size="10" font-weight="700" fill="#1e293b" text-anchor="middle">' + (totals[i] > 0 ? fmtCompact(totals[i]) : '–') + '</text>' +
+                '<text x="' + (x + BW / 2) + '" y="' + (H - 7) + '" font-size="10" fill="#64748b" text-anchor="middle">' + r.age + '</text>';
+        });
+        marks.forEach((m, k) => {
+            const lx = padL + m.i * (BW + GAP) - GAP / 2;
+            const near = lx > W - 110;
+            bars += '<line x1="' + lx + '" y1="' + (k % 2 ? 30 : 16) + '" x2="' + lx + '" y2="' + (H - padB) + '" stroke="#0f172a" stroke-width="2"/>' +
+                '<text x="' + (near ? lx - 4 : lx + 4) + '" y="' + (k % 2 ? 38 : 24) + '" font-size="10" font-weight="700" fill="#0f172a" text-anchor="' + (near ? 'end' : 'start') + '">' + m.label + '</text>';
+        });
+        const legend = used.map(a => '<span class="wd-key"><i style="background:' + WD_COLORS[a[0]] + '"></i><span>' + a[1] + '</span></span>').join('');
+        return '<div class="wd-chart"><div class="wd-scroll"><svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Withdrawals by account for each year of the plan, ages ' + list[0].age + ' to ' + list[n - 1].age + '">' +
+            '<line x1="0" y1="' + (H - padB) + '" x2="' + W + '" y2="' + (H - padB) + '" stroke="#cbd5e1"/>' + bars + '</svg></div>' +
+            '<div class="wd-legend">' + legend + '</div><div class="ps-note">Each bar is one year (the age is under it): what you take out, by account. The amount above each bar is the total for that year. Tap a bar to jump to that year’s details. Swipe sideways to see every year.</div>' + (marks.length ? '<div class="ps-note">The solid lines show when CPP and OAS start: after that, these pensions pay part of your spending, so your accounts pay less.</div>' : '') + '</div>';
+    }
 
     // Plain-words summary of the plan at the top of the results (accounts used by age range, TFSA, government pensions).
     // ---- Your retirement calendar (2026-12-01): dated reminders built from this plan, plus a .ics file that adds
@@ -164,58 +209,4 @@
         h += '<p class="ps-note">CPP starts at age ' + PA + ' and OAS at age ' + OA + '.</p>';
         if (Math.min(PA, OA) > p.targetAge) h += '<p class="ps-note">Your withdrawals drop then, because these pensions pay part of your spending.</p>';
         return h + '</div>';
-    }
-
-    // ---- Optional sale of the family home during retirement (Step 1 question homeSaleDecl, Step 2 card homeSaleCard) ----
-    // Saved as homeSaleMode (no / downsize / rent), homeSaleAge, homeSalePrice, homeSaleCostPct, homeSaleOwing, homeSaleNewPrice, homeSaleBuyPct,
-    // homeSaleSaved, homeSaleNewCost, homeSaleDest (tfsa / nonreg). Prices are in today's dollars and rise with the inflation index.
-    function hsActive(p) { return !!p && (p.homeSaleMode === 'downsize' || p.homeSaleMode === 'rent'); }
-    function hsAgeEff(p) { return Math.max(Math.round(p.targetAge || 0), Math.round(parseFloat(p.homeSaleAge) || 0)); }
-    function hsNum(v) { return Math.max(0, parseFloat(v) || 0); }
-    function hsNetProceeds(p, idx) {   // net money to invest, in the sale year's dollars (never below 0)
-        const sell = hsNum(p.homeSalePrice) * idx * (1 - Math.min(100, hsNum(p.homeSaleCostPct)) / 100) - hsNum(p.homeSaleOwing);
-        const buy = p.homeSaleMode === 'downsize' ? hsNum(p.homeSaleNewPrice) * idx * (1 + Math.min(100, hsNum(p.homeSaleBuyPct)) / 100) : 0;
-        return Math.max(0, sell - buy);
-    }
-    function hsCostDelta(p, age, idx) {   // change in yearly spending from the sale year on (+ means you spend more)
-        if (!hsActive(p) || age < hsAgeEff(p)) return 0;
-        return (hsNum(p.homeSaleNewCost) - hsNum(p.homeSaleSaved)) * idx;
-    }
-    function hsMode() { const d = document.getElementById('homeSaleDecl'); return d ? d.value : 'no'; }
-    function hsProfile() {
-        const g = id => document.getElementById(id);
-        if (!g('homeSaleDecl')) return {};
-        return { homeSaleMode: hsMode(), homeSaleAge: hsNum(g('homeSaleAge').value), homeSalePrice: hsNum(g('homeSalePrice').value), homeSaleCostPct: hsNum(g('homeSaleCostPct').value),
-            homeSaleOwing: hsNum(g('homeSaleOwing').value), homeSaleNewPrice: hsNum(g('homeSaleNewPrice').value), homeSaleBuyPct: hsNum(g('homeSaleBuyPct').value),
-            homeSaleSaved: hsNum(g('homeSaleSaved').value), homeSaleNewCost: hsNum(g('homeSaleNewCost').value), homeSaleDest: g('homeSaleDest').value === 'nonreg' ? 'nonreg' : 'tfsa' };
-    }
-    function hsLoad(p) {   // called by populateFormRaw
-        const g = id => document.getElementById(id); if (!g('homeSaleDecl')) return;
-        p = p || {};
-        g('homeSaleDecl').value = (p.homeSaleMode === 'downsize' || p.homeSaleMode === 'rent') ? p.homeSaleMode : 'no';
-        const set = (id, key, dflt) => { g(id).value = (p[key] === undefined || p[key] === null) ? dflt : p[key]; };
-        set('homeSaleAge', 'homeSaleAge', 75); set('homeSalePrice', 'homeSalePrice', 700000); set('homeSaleCostPct', 'homeSaleCostPct', 5);
-        set('homeSaleOwing', 'homeSaleOwing', 0); set('homeSaleNewPrice', 'homeSaleNewPrice', 450000); set('homeSaleBuyPct', 'homeSaleBuyPct', 3);
-        set('homeSaleSaved', 'homeSaleSaved', 0); set('homeSaleNewCost', 'homeSaleNewCost', 0);
-        g('homeSaleDest').value = p.homeSaleDest === 'nonreg' ? 'nonreg' : 'tfsa';
-        hsUi();
-    }
-    function hsMoney(n) { return '$' + Math.round(n).toLocaleString('en-CA'); }
-    function hsSummary() {
-        const m = hsMode(); if (m === 'no') return '';
-        const p = hsProfile(); return 'Age ' + hsAgeEff(Object.assign({ targetAge: 0 }, p)) + ' · ' + hsMoney(hsNetProceeds(p, 1)) + ' to invest';
-    }
-    function hsUi(opened) {
-        const card = document.getElementById('homeSaleCard'); if (!card) return;
-        const m = hsMode();
-        card.style.display = m === 'no' ? 'none' : '';
-        if (m !== 'no' && opened === true && typeof setCardCollapsed === 'function') setCardCollapsed(card, false);
-        document.getElementById('hsDownRows').style.display = m === 'downsize' ? '' : 'none';
-        const pv = document.getElementById('hsPreview');
-        if (m !== 'no') {
-            const p = hsProfile(), net = hsNetProceeds(p, 1), d = hsNum(p.homeSaleNewCost) - hsNum(p.homeSaleSaved);
-            pv.innerHTML = '<span>Left to invest after the sale (today\'s dollars):</span> <b>' + hsMoney(net) + '</b><br><span>Change in your yearly spending (today\'s dollars):</span> <b>' + (d < 0 ? '−' : '+') + hsMoney(Math.abs(d)) + '</b>';
-        } else pv.innerHTML = '';
-        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
-        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
     }

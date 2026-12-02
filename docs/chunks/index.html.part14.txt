@@ -1,4 +1,52 @@
-[index.html lines 4766-5095; generated piece, edit index.html itself]
+[index.html lines 4724-5065; generated piece, edit index.html itself]
+
+            // combinedTargetThisYear = regular living expenses + any lump-sum
+            // event cost. Comparing against this (not just annualNetNeed)
+            // matters once an event is present — otherwise the cash drawn to
+            // fund a wedding or health crisis would look like unwanted
+            // "surplus" and get redirected back into the TFSA below instead
+            // of actually being spent on the event.
+            let combinedTargetThisYear = annualNetNeedY + eventTotalThisYear;
+
+            // Cash actually in the household's hands differs from standardTaxable
+            // only for the non-reg draw: the FULL nonRegDraw is real cash received
+            // (principal + gain), even though only the gain portion was taxable.
+            let totalCashReceived = rrspDraw + rlifUnlockedDraw + liraDraw + nonRegDraw + ftqDraw + totalPublicPens + gisIncY;
+            let netCashFromTaxableSources = (totalCashReceived - taxPaid) - yearClawback;
+            // eventTfsaDraw was already received (tax-free) and counts toward
+            // meeting this year's combined target before the regular TFSA
+            // gap-fill draw is sized.
+            let remainingNeed = Math.max(0, combinedTargetThisYear - netCashFromTaxableSources - eventTfsaDraw);
+
+            // Gap-fill: after tax, spending may still fall short of the target.
+            // The gap is filled from the non-registered account (grossed up for
+            // the tax its own gains create) and/or the TFSA, in the order chosen
+            // by p.taxFundingOrder. Non-registered money is only ever drawn up to
+            // what is actually left in the account this year (balance minus what
+            // the regular waterfall and any life event already took).
+            // Purposes only: how much of the non-registered top-ups were to close the after-tax gap vs to refill the TFSA.
+            let tuPurpose = 'gap';
+            let nonRegGapExtra = 0, nonRegRefillExtra = 0;
+            const topUpFromNonReg = (gapNet, maxExtraTaxable) => {
+                let avail = Math.max(0, simNonReg - (nonRegDraw - eventNonRegDraw));
+                if (maxExtraTaxable !== undefined && isFinite(maxExtraTaxable)) avail = Math.min(avail, maxExtraTaxable / Math.max(cgRatio, 1e-9));
+                if (gapNet <= 1 || avail <= 0) return;
+                // Solve exactly (bisection against the real tax engine) for the extra
+                // non-registered withdrawal whose AFTER-TAX proceeds cover the gap.
+                const baseNet = netCashFromTaxableSources;
+                const evalExtra = (extra) => {
+                    const nd = nonRegDraw + extra;
+                    const std = rrspDraw + rlifUnlockedDraw + liraDraw + nd * cgRatio + ftqDraw + totalPublicPens + nonRegYieldIncome;
+                    const tc = taxAndClawback(std);
+                    const cash = rrspDraw + rlifUnlockedDraw + liraDraw + nd + ftqDraw + totalPublicPens + gisIncY;
+                    return { nd, std, tc, net: (cash - tc.tax.totalTax) - tc.clawback };
+                };
+                let extra;
+                if (evalExtra(avail).net - baseNet < gapNet) {
+                    extra = avail; // even everything left can't close the gap
+                } else {
+                    let lo = 0, hi = avail;
+                    for (let iter = 0; iter < 60; iter++) {
                         const mid = (lo + hi) / 2;
                         if (evalExtra(mid).net - baseNet < gapNet) lo = mid; else hi = mid;
                     }
@@ -293,39 +341,3 @@
         lastExportProfile = p;
         lastAuditMeta = { optimizerMode: p.optimizerMode, chosenCppAge: chosenCppAge, chosenOasAge: chosenOasAge, monteCarlo: null };
         showStep(4);
-
-        document.getElementById('optimizerReportBanner').innerHTML = `
-            <div class="optimizer-badge">
-                ${optimizationMessage}
-            </div>
-        `;
-
-        const inflationOnForSummary = (p.inflationMode || 'none') !== 'none';
-        let inflationSummaryHtml = '';
-        if (inflationOnForSummary) {
-            const lastRowInf = finalRun.scheduleRows[finalRun.scheduleRows.length - 1];
-            const firstRowInf = finalRun.scheduleRows[0];
-            const rate1 = inflationRateForYear(p, 1, taxRules), rateEnd = inflationRateForYear(p, Math.max(1, lastRowInf.age - p.currentAge), taxRules);
-            inflationSummaryHtml = `<p>📈 <strong>Inflation:</strong> ${(rate1 * 100).toFixed(1)}% next year${Math.abs(rate1 - rateEnd) > 1e-9 ? ' easing to ' + (rateEnd * 100).toFixed(1) + '%' : ''}. Your $${Math.round(getAnnualNetNeed(p)).toLocaleString()}/yr (today's dollars) becomes $${Math.round(firstRowInf.targetSpend).toLocaleString()}/yr at age ${firstRowInf.age} and $${Math.round(lastRowInf.targetSpend).toLocaleString()}/yr at age ${lastRowInf.age} — the same purchasing power. The table is shown in ${p.showRealDollars ? "today's dollars" : 'future dollars'}${p.returnBasis === 'real' ? '; your returns were treated as after-inflation' : '; your returns were treated as before inflation'}.</p>`;
-        }
-        let deficitAlertHtml = '';
-        let summaryLongevityHtml = '';
-        const annualTargetSpend = getAnnualNetNeed(p);
-        const shortfallRow = finalRun.scheduleRows.find(r => r.age <= p.lifeExpectancy && r.actualNetTakeHome < ((r.targetSpend ?? annualTargetSpend) + (r.eventTotalThisYear || 0)) * 0.98);
-
-        if (shortfallRow) {
-            deficitAlertHtml = `
-                <div class="deficit-alert-badge">
-                    ⚠️ <strong>Deficit Warning:</strong> You cannot fully maintain your target net spending of $${annualTargetSpend.toLocaleString()}/yr${inflationOnForSummary ? " (today's dollars, rising with inflation)" : ''} up until your life expectancy of age ${p.lifeExpectancy}. A cash shortfall begins at <strong>age ${shortfallRow.age}</strong> (net take-home drops to $${Math.round(shortfallRow.actualNetTakeHome).toLocaleString()}/yr). Consider increasing your retirement savings, lowering monthly spend targets, or adjusting your retirement age.
-                </div>
-            `;
-            summaryLongevityHtml = `<p>⚠️ <span class="alert-highlight">Will your money last?</span> Not fully. Your portfolio starts running short around <strong>age ${shortfallRow.age}</strong> and does not fully sustain your target spend through life expectancy.</p>`;
-        } else {
-            deficitAlertHtml = `
-                <div class="optimizer-badge" style="background:#ecfdf5; border-color:#a7f3d0; color:#065f46;">
-                    ✅ <strong>Will your money last?</strong> Yes. Your portfolio covers your full target spending right up to your life expectancy goal of age ${p.lifeExpectancy} without running a deficit.
-                </div>
-            `;
-            summaryLongevityHtml = `<p>🎉 <span class="highlight">Will your money last?</span> Yes. No year in your plan runs short: your portfolio covers your target spending all the way to <strong>age ${p.lifeExpectancy}</strong>.</p>`;
-        }
-        document.getElementById('deficitReportBanner').innerHTML = deficitAlertHtml;

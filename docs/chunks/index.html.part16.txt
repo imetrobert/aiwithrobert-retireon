@@ -1,4 +1,50 @@
-[index.html lines 5364-5593; generated piece, edit index.html itself]
+[index.html lines 5324-5539; generated piece, edit index.html itself]
+
+        let outHeaders = headers;
+        const outRows = rows.map(x => x.row);
+        if (detailed) {
+            // After each account's Draw column: Income, Event, Tax, Transfer (negative, like the draw, and
+            // adding up to it exactly) and a short note. Built right-to-left so earlier positions stay valid.
+            const esc = (t) => '"' + String(t).replace(/"/g, '""') + '"';
+            const accts = [['RRSP Draw', 'rrsp', 'RRSP'], ['Unlocked RRIF Draw', 'rlif', 'Unlocked RRIF'], ['LIRA/LIF Draw', 'lira', 'LIRA/LIF'],
+                           ['Non-Reg Draw', 'nonReg', 'Non-Reg'], ['FTQ Draw', 'ftq', 'FTQ'], ['TFSA Draw', 'tfsa', 'TFSA']];
+            accts.slice().reverse().forEach(a => {
+                const at = outHeaders.indexOf(a[0]);
+                if (at < 0) return;
+                outHeaders = outHeaders.slice(0, at + 1).concat([a[2] + ' Income', a[2] + ' Event', a[2] + ' Tax', a[2] + ' Transfer', a[2] + ' Notes'], outHeaders.slice(at + 1));
+                outRows.forEach((row, i) => {
+                    const r = rows[i].r;
+                    const pt = purposeParts(r, a[1]) || { income: 0, event: 0, tax: 0, transfer: 0, tags: [], taxTags: [] };
+                    const notes = [];
+                    if (pt.event > 0 && r.purposes.eventNames.length) notes.push('Event: ' + r.purposes.eventNames.join(', '));
+                    pt.taxTags.forEach(t => notes.push('Tax: ' + t));
+                    pt.tags.forEach(t => notes.push('Transfer: ' + t));
+                    if (a[1] === 'lira' && r.purposes.rlifUnlock > 0.5) notes.push('RLIF unlock ' + Math.round(r.purposes.rlifUnlock) + ' (move to unlocked RRIF, not a withdrawal)');
+                    row.splice(at + 1, 0, -pt.income, -pt.event, -pt.tax, -pt.transfer, esc(notes.join('; ')));
+                });
+            });
+        }
+        return outHeaders.join(',') + '\n' + outRows.map(row => row.join(',')).join('\n');
+    }
+
+    function exportScheduleCsv(level) {
+        const lv = level === 'purposes' ? 'purposes' : 'summary';
+        const csv = buildScheduleCsv(lv);
+        if (csv === null) {
+            alert('Calculate a plan first, then export.');
+            return;
+        }
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'retirement-schedule-' + lv + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showSaveBadge(lv === 'purposes' ? 'Purpose-detail CSV downloaded!' : 'Summary CSV downloaded!');
+    }
 
     function roundPurposes(pu) {
         const c = v => Math.round(v * 100) / 100;
@@ -169,63 +215,3 @@
         const m = document.getElementById('inflationMode').value;
         document.getElementById('inflationCustomBox').style.display = (m === 'custom') ? 'block' : 'none';
     }
-
-    // ---- Live "what is this in future dollars?" hints under each life event ----
-    function updateEventFutureHints() {
-        let p, rules;
-        try { p = getProfileData(); rules = getTaxRules(); } catch (e) { return; }
-        const on = (p.inflationMode || 'none') !== 'none';
-        const idx = (age) => inflationIndex(p, Math.max(0, age - p.currentAge), rules);
-        const fmt = (v) => '$' + Math.round(v).toLocaleString();
-        const setHint = (cardId, hintId, text) => {
-            const card = document.getElementById(cardId);
-            if (!card) return;
-            let el = document.getElementById(hintId);
-            if (!el) {
-                el = document.createElement('span');
-                el.id = hintId;
-                el.className = 'note-text';
-                el.style.cssText = 'display:block; font-weight:600; color:#0f766e;';
-                card.appendChild(el);
-            }
-            el.textContent = text;
-        };
-        const tl = document.getElementById('tfsaLimitHint');
-        if (tl) {
-            const lim = (age) => (on ? Math.round(7000 * idx(age) / 500) * 500 : 7000);
-            const a0 = Math.max(p.targetAge, p.currentAge + 1);
-            tl.textContent = '📈 Estimated yearly TFSA limit: $7,000 today → ' + fmt(lim(a0)) + ' at age ' + a0 + ', ' + fmt(lim(70)) + ' at 70, ' + fmt(lim(80)) + ' at 80' + (p.calcMode === 'couple' ? ' (each — doubled for the couple)' : '');
-        }
-        for (let i = 1; i <= 10; i++) {
-            const amt = parseFloat((document.getElementById('event' + i + 'Amount') || {}).value) || 0;
-            const age = parseInt((document.getElementById('event' + i + 'Age') || {}).value) || 0;
-            let text = '';
-            if (amt > 0 && age > 0) {
-                text = on ? ('📈 ' + fmt(amt) + ' today\'s dollars ≈ ' + fmt(amt * idx(age)) + ' in future dollars at age ' + age)
-                          : ('Inflation is off, so this stays ' + fmt(amt) + ' at age ' + age);
-            }
-            setHint('eventCard' + i, 'eventHint' + i, text);
-        }
-        for (let i = 1; i <= 10; i++) {
-            const amt = parseFloat((document.getElementById('recur' + i + 'Amount') || {}).value) || 0;
-            const a1 = parseInt((document.getElementById('recur' + i + 'StartAge') || {}).value) || 0;
-            const a2 = parseInt((document.getElementById('recur' + i + 'EndAge') || {}).value) || 0;
-            let text = '';
-            if (amt > 0 && a1 > 0 && a2 >= a1) {
-                if (on) {
-                    let total = 0;
-                    for (let a = a1; a <= a2; a++) total += amt * idx(a);
-                    text = '📈 ' + fmt(amt) + '/yr today ≈ ' + fmt(amt * idx(a1)) + '/yr at age ' + a1 + (a2 > a1 ? ' rising to ' + fmt(amt * idx(a2)) + '/yr at age ' + a2 : '') + ' — about ' + fmt(total) + ' in total (vs ' + fmt(amt * (a2 - a1 + 1)) + ' in today\'s dollars)';
-                } else {
-                    text = 'Inflation is off, so this stays ' + fmt(amt) + '/yr';
-                }
-            }
-            setHint('recurCard' + i, 'recurHint' + i, text);
-        }
-    }
-    document.addEventListener('input', function (e) {
-        if (e.target && /^(event\d+(Amount|Age)|recur\d+(Amount|StartAge|EndAge)|currentAge|targetAge|inflationPct)$/.test(e.target.id || '')) updateEventFutureHints();
-    });
-    document.addEventListener('change', function (e) {
-        if (e.target && /^(event\d+(Amount|Age)|recur\d+(Amount|StartAge|EndAge)|currentAge|targetAge|inflationMode|inflationPct|calcMode)$/.test(e.target.id || '')) updateEventFutureHints();
-    });

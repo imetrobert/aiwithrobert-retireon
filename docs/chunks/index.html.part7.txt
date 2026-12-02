@@ -1,4 +1,4 @@
-[index.html lines 2086-2550; generated piece, edit index.html itself]
+[index.html lines 2086-2495; generated piece, edit index.html itself]
                         <label for="recur6StartAge">Starting At Your Age:</label>
                         <input type="number" id="recur6StartAge" min="18" max="110" placeholder="e.g. 65">
                     </div>
@@ -243,6 +243,9 @@
             gisCoupleTopupCutoff: 8800,
             // Ontario GAINS (ontario.ca/gains, benefit year July 2026 to June 2027): maximum per person per month.
             gainsMaxMonthly: 92,
+            // CPP survivor (canada.ca, maximums for January 2026): survivor 65+ and the combined survivor + retirement cap.
+            govSurvivorMaxMonthly: 904.59,
+            govCombinedMaxMonthly: 1531.56,
             // RRIF/LIF minimum withdrawal factors (CRA, % of Jan 1 balance).
             // Under 71 the legislated formula 1 / (90 - age) is used instead.
             rrifMinRates: {
@@ -406,61 +409,3 @@ The numbers in that example are placeholders from a prior year — replace every
         }
         statusEl.innerText = copied ? '✓ Copied — now paste it into any AI chat' : 'Selected — tap and hold the box → Copy';
     }
-
-    function populateTaxRulesForm() {
-        const r = getTaxRules();
-        document.getElementById('rulesVerifiedDateLabel').innerText = r.verifiedDate;
-        document.getElementById('updatePromptText').value = buildUpdatePrompt();
-        document.getElementById('ruleFedBpaFull').value = r.fedBpaFull;
-        document.getElementById('ruleFedBpaReduced').value = r.fedBpaReduced;
-        document.getElementById('ruleFedBpaPhaseStart').value = r.fedBpaPhaseStart;
-        document.getElementById('ruleFedBpaPhaseEnd').value = r.fedBpaPhaseEnd;
-        document.getElementById('ruleFedT1').value = r.fedBrackets[0].upTo;
-        document.getElementById('ruleFedR1').value = r.fedBrackets[0].rate;
-        document.getElementById('ruleFedT2').value = r.fedBrackets[1].upTo;
-        document.getElementById('ruleFedR2').value = r.fedBrackets[1].rate;
-        document.getElementById('ruleFedT3').value = r.fedBrackets[2].upTo;
-        document.getElementById('ruleFedR3').value = r.fedBrackets[2].rate;
-        document.getElementById('ruleFedT4').value = r.fedBrackets[3].upTo;
-        document.getElementById('ruleFedR4').value = r.fedBrackets[3].rate;
-        document.getElementById('ruleFedR5').value = r.fedBrackets[4].rate;
-        document.getElementById('ruleFedCreditRate').value = r.fedCreditRate;
-        document.getElementById('ruleFedAgeMax').value = r.fedAgeAmountMax;
-        document.getElementById('ruleFedAgeThreshold').value = r.fedAgeAmountThreshold;
-        document.getElementById('ruleFedAgeReduction').value = r.fedAgeAmountReductionRate;
-        document.getElementById('ruleFedPensionMax').value = r.fedPensionAmountMax;
-        document.getElementById('ruleOnBpa').value = r.onBpa;
-        document.getElementById('ruleOnT1').value = r.onBrackets[0].upTo;
-        document.getElementById('ruleOnR1').value = r.onBrackets[0].rate;
-        document.getElementById('ruleOnT2').value = r.onBrackets[1].upTo;
-        document.getElementById('ruleOnR2').value = r.onBrackets[1].rate;
-        document.getElementById('ruleOnT3').value = r.onBrackets[2].upTo;
-        document.getElementById('ruleOnR3').value = r.onBrackets[2].rate;
-        document.getElementById('ruleOnT4').value = r.onBrackets[3].upTo;
-        document.getElementById('ruleOnR4').value = r.onBrackets[3].rate;
-        document.getElementById('ruleOnR5').value = r.onBrackets[4].rate;
-        document.getElementById('ruleOnCreditRate').value = r.onCreditRate;
-        document.getElementById('ruleOnExtra').value = r.onExtraCreditsAnnual;
-        document.getElementById('ruleOasThreshold').value = r.oasClawbackThreshold;
-        document.getElementById('ruleOasRate').value = r.oasClawbackRate;
-        document.getElementById('ruleOnAgeAmt').value = r.onAgeAmount;
-        document.getElementById('ruleOnRetAmt').value = r.onPensionIncomeAmount;
-        document.getElementById('ruleOnSeniorThreshold').value = r.onSeniorReductionThreshold;
-        document.getElementById('ruleOnSeniorRate').value = r.onSeniorReductionRate;
-        document.getElementById('ruleOnSurtaxT1').value = r.onSurtaxThreshold1;
-        document.getElementById('ruleOnSurtaxR1').value = r.onSurtaxRate1;
-        document.getElementById('ruleOnSurtaxT2').value = r.onSurtaxThreshold2;
-        document.getElementById('ruleOnSurtaxR2').value = r.onSurtaxRate2;
-        document.getElementById('ruleOnReduction').value = r.onTaxReductionBasic;
-        document.getElementById('ruleRrifMin95').value = r.rrifMinRate95Plus;
-        document.getElementById('ruleFedLifRefRate').value = r.fedLifReferenceRate;
-        document.getElementById('ruleWhTier1').value = r.withholdingTier1Max;
-        document.getElementById('ruleWhTier2').value = r.withholdingTier2Max;
-        document.getElementById('ruleWhFed1').value = r.withholdingFedRate1;
-        document.getElementById('ruleWhFed2').value = r.withholdingFedRate2;
-        document.getElementById('ruleWhFed3').value = r.withholdingFedRate3;
-        document.getElementById('ruleWhProv').value = r.withholdingProvRate;
-        document.getElementById('ruleInflLong').value = r.inflationLongRunRate;
-        document.getElementById('ruleInflNear').value = (r.inflationNearTermPath || []).join(', ');
-        let gridHtml = '';
-        for (let a = 71; a <= 94; a++) {

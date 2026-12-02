@@ -1,4 +1,88 @@
-[index.html lines 2946-3318; generated piece, edit index.html itself]
+[index.html lines 2865-3271; generated piece, edit index.html itself]
+    function estimateMarginalRate(taxableIncome, age, rules) {
+        const t1 = calculateTax(taxableIncome, age, 0, rules).totalTax;
+        const t2 = calculateTax(taxableIncome + 1000, age, 0, rules).totalTax;
+        return Math.max(0, Math.min(0.60, (t2 - t1) / 1000));
+    }
+
+    // OSFI maximum annual LIF/RLIF withdrawal, as a fraction of the January 1
+    // balance, for federally regulated (PBSA) plans. Annuity-due factor to
+    // age 90: first 15 years discounted at the published reference rate,
+    // remaining years at 6%; maximum = 1 / factor, 100% at age 89+.
+    // Reproduces OSFI's published 2026 figures exactly (age 55 = 5.2096%,
+    // 60 = 5.5304%, 65 = 6.0272%, 70 = 6.8508%). The reference rate is reset
+    // each year (2026 = 3.49%) — editable under Tax & Benefit Rules.
+    function federalLifMaxPct(age, refRate) {
+        const n = 90 - Math.floor(age);
+        if (n <= 1) return 1;
+        const r1 = (typeof refRate === 'number') ? refRate : 0.0349, r2 = 0.06;
+        let pv = 0;
+        for (let t = 0; t < n; t++) {
+            pv += t <= 15 ? Math.pow(1 + r1, -t) : Math.pow(1 + r1, -15) * Math.pow(1 + r2, -(t - 15));
+        }
+        return 1 / pv;
+    }
+
+    // Ontario maximum annual LIF payment as a fraction of the January 1 balance (FSRA, post-2008 LIF):
+    // annuity-due factor to the end of the year the owner turns 90, at 6% (the published reference
+    // rate stays below 6%, so the table is fixed). Age 55 = 6.452%, 65 = 7.255%, 75 = 9.335%, 90 = 100%.
+    // Ontario also lets the payment be the previous year's investment return if that is higher;
+    // this planner uses the table only (a conservative cap).
+    function ontarioLifMaxPct(age) {
+        return federalLifMaxPct(Math.floor(age) - 1, 0.06);
+    }
+
+    function rrifMinFactor(age, rules) {
+        if (age < 71) return 1 / (90 - age);
+        const r = rules || getDefaultTaxRules();
+        const a = Math.floor(age);
+        if (a >= 95) return (typeof r.rrifMinRate95Plus === 'number') ? r.rrifMinRate95Plus : 0.20;
+        const t = r.rrifMinRates || {};
+        const v = (t[a] !== undefined) ? t[a] : t[String(a)];
+        if (typeof v === 'number') return v;
+        return getDefaultTaxRules().rrifMinRates[String(a)] ?? 0.20;
+    }
+
+    // Withholding tax: what your financial institution deducts IMMEDIATELY
+    // and remits to CRA at the moment of a lump-sum registered
+    // withdrawal (RRSP/RRIF/LIF above its minimum, or FTQ). It's a
+    // prepayment credited against the year's real tax bill (already in
+    // "Est. Tax" below) — it doesn't add to what you owe, but it does mean
+    // less cash lands in your account the moment you withdraw. Combined
+    // Ontario rates (federal tiers only, no provincial withholding, per
+    // CRA): 10% up to $5,000, 20% from $5,001–$15,000, 30% above
+    // $15,000, applied to the WHOLE payment (not marginally). Applied per
+    // account/institution, since different accounts (LIRA, personal RRSP,
+    // FTQ) are usually held separately and each institution withholds based
+    // only on what IT is paying out.
+    function calcWithholdingTax(amount, rules) {
+        if (amount <= 0) return 0;
+        const r = rules || getDefaultTaxRules();
+        const fed = amount <= r.withholdingTier1Max ? r.withholdingFedRate1
+                  : amount <= r.withholdingTier2Max ? r.withholdingFedRate2
+                  : r.withholdingFedRate3;
+        return amount * (fed + (r.withholdingProvRate || 0));
+    }
+
+    function randomNormal(mean, stdDev) {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return mean + Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v) * stdDev;
+    }
+
+    window.onload = function() {
+        toggleRlifBlock();
+        updateSpendFrequencyLabel();
+        updateMainRulesDateLabel();
+        // Always start a genuinely fresh session: clear the pointer to
+        // whatever was last calculated so a new scenario gets its own id
+        // instead of silently overwriting last session's save when it's
+        // eventually calculated. Archived scenarios in "Manage Saved
+        // Profiles" are untouched — this only clears the "what am I
+        // currently editing" pointer.
+        localStorage.removeItem('onrp_profile_v1');
+    };
 
     // The one-time unlock cannot come before retirement: keep the field at or above the retirement age.
     function syncUnlockMin(fromChange) {
@@ -322,53 +406,3 @@
         longOpt.disabled = !(has && portfolioStats.volLongPct != null);
         document.getElementById('mcVolHint').style.display = has ? 'none' : 'block';
     }
-
-    function applyMcVolSource() {
-        updateMcVolAvailability();
-        const srcEl = document.getElementById('mcVolSource'), basisEl = document.getElementById('mcVolBasis');
-        const input = document.getElementById('mcVolatility');
-        const has = !!portfolioStats && mcVolFromStats('recent') != null;
-        if (srcEl.value === 'portfolio' && !has) srcEl.value = 'manual';
-        if (basisEl.value === 'long' && basisEl.querySelector('option[value="long"]').disabled) basisEl.value = 'recent';
-        const portfolio = srcEl.value === 'portfolio';
-        document.getElementById('mcPortfolioBox').style.display = portfolio ? 'block' : 'none';
-        input.readOnly = portfolio;
-        // When the portfolio's own history sets the number, the box is hidden (the figure is shown in the blue panel above)
-        input.style.display = portfolio ? 'none' : '';
-        document.getElementById('mcVolLabel').style.display = portfolio ? 'none' : '';
-        if (portfolio) document.getElementById('mcVolHint').style.display = 'none';
-        input.style.background = portfolio ? '#e2e8f0' : '';
-        if (portfolio) input.value = mcVolFromStats(basisEl.value);
-        renderPortfolioStatus();
-    }
-
-    function renderPortfolioStatus() {
-        const st = document.getElementById('mcPortfolioStatus'), body = document.getElementById('mcPortfolioYearsBody');
-        const ps = portfolioStats;
-        if (!ps || document.getElementById('mcVolSource').value !== 'portfolio') { st.innerHTML = ''; body.innerHTML = ''; return; }
-        const basis = document.getElementById('mcVolBasis').value;
-        const used = mcVolFromStats(basis);
-        const when = ps.asOf ? new Date(ps.asOf) : null;
-        const ageDays = when ? Math.floor((Date.now() - when.getTime()) / 86400000) : null;
-        let h = '<strong>' + used + '% a year</strong> — measured from the actual price history of the funds you hold today, treated as one portfolio at today\'s weights. ';
-        h += basis === 'long' ? ps.monthsLong + ' months of history. ' : ps.months + ' months (' + escHtml(ps.window) + '). ';
-        if (ps.coveragePct !== null) {
-            h += ps.coveragePct + '% of your portfolio\'s value could be measured';
-            if (ps.proxyPct > 0 && ps.ownCoveragePct !== null) h += ' — ' + ps.ownCoveragePct + '% from your funds\' own price history and ' + ps.proxyPct + '% estimated through index ETFs standing in for funds that have none';
-            h += '. ';
-        }
-        if (when) h += 'Measured ' + escHtml(when.toLocaleDateString()) + '. ';
-        const checks = [];
-        if (ps.calendarYearVolPct != null) checks.push('calendar years ' + ps.calendarYearVolPct + '%');
-        if (ps.rolling12VolPct != null) checks.push('rolling 12-month ' + ps.rolling12VolPct + '%');
-        if (ps.volLongPct != null && basis !== 'long') checks.push('longest history ' + ps.volLongPct + '%');
-        if (checks.length) h += '<br>Cross-checks: ' + checks.join(' · ') + '.';
-        const warn = [];
-        if (ps.proxyPct > 0) warn.push('Stand-in ETFs show what a fund\'s type of investment has done (shares, bonds, gold…), not what each manager has done with it. An active fund can hold more or less risk than its index.');
-        if (ps.coveragePct !== null && ps.coveragePct < 70) warn.push('Only ' + ps.coveragePct + '% of your portfolio could be measured; the rest is assumed to swing like the part that was.');
-        if (ps.months !== null && ps.months < 36) warn.push('Under three years of history can miss a bad stretch.');
-        if (ageDays !== null && ageDays > 45) warn.push('This was measured ' + ageDays + ' days ago — measure again to refresh it.');
-        warn.push('Your federal DC pension has no price history, so it is not part of this measure.');
-        warn.push('Past swings are not a promise: this is what these funds have done, not a forecast.');
-        h += warn.map(w => '<div style="color:#a16207; margin-top:4px;">⚠ ' + escHtml(w) + '</div>').join('');
-        st.innerHTML = h;

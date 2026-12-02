@@ -1,4 +1,54 @@
-[index.html lines 3319-3651; generated piece, edit index.html itself]
+[index.html lines 3272-3603; generated piece, edit index.html itself]
+
+    function applyMcVolSource() {
+        updateMcVolAvailability();
+        const srcEl = document.getElementById('mcVolSource'), basisEl = document.getElementById('mcVolBasis');
+        const input = document.getElementById('mcVolatility');
+        const has = !!portfolioStats && mcVolFromStats('recent') != null;
+        if (srcEl.value === 'portfolio' && !has) srcEl.value = 'manual';
+        if (basisEl.value === 'long' && basisEl.querySelector('option[value="long"]').disabled) basisEl.value = 'recent';
+        const portfolio = srcEl.value === 'portfolio';
+        document.getElementById('mcPortfolioBox').style.display = portfolio ? 'block' : 'none';
+        input.readOnly = portfolio;
+        // When the portfolio's own history sets the number, the box is hidden (the figure is shown in the blue panel above)
+        input.style.display = portfolio ? 'none' : '';
+        document.getElementById('mcVolLabel').style.display = portfolio ? 'none' : '';
+        if (portfolio) document.getElementById('mcVolHint').style.display = 'none';
+        input.style.background = portfolio ? '#e2e8f0' : '';
+        if (portfolio) input.value = mcVolFromStats(basisEl.value);
+        renderPortfolioStatus();
+    }
+
+    function renderPortfolioStatus() {
+        const st = document.getElementById('mcPortfolioStatus'), body = document.getElementById('mcPortfolioYearsBody');
+        const ps = portfolioStats;
+        if (!ps || document.getElementById('mcVolSource').value !== 'portfolio') { st.innerHTML = ''; body.innerHTML = ''; return; }
+        const basis = document.getElementById('mcVolBasis').value;
+        const used = mcVolFromStats(basis);
+        const when = ps.asOf ? new Date(ps.asOf) : null;
+        const ageDays = when ? Math.floor((Date.now() - when.getTime()) / 86400000) : null;
+        let h = '<strong>' + used + '% a year</strong> — measured from the actual price history of the funds you hold today, treated as one portfolio at today\'s weights. ';
+        h += basis === 'long' ? ps.monthsLong + ' months of history. ' : ps.months + ' months (' + escHtml(ps.window) + '). ';
+        if (ps.coveragePct !== null) {
+            h += ps.coveragePct + '% of your portfolio\'s value could be measured';
+            if (ps.proxyPct > 0 && ps.ownCoveragePct !== null) h += ' — ' + ps.ownCoveragePct + '% from your funds\' own price history and ' + ps.proxyPct + '% estimated through index ETFs standing in for funds that have none';
+            h += '. ';
+        }
+        if (when) h += 'Measured ' + escHtml(when.toLocaleDateString()) + '. ';
+        const checks = [];
+        if (ps.calendarYearVolPct != null) checks.push('calendar years ' + ps.calendarYearVolPct + '%');
+        if (ps.rolling12VolPct != null) checks.push('rolling 12-month ' + ps.rolling12VolPct + '%');
+        if (ps.volLongPct != null && basis !== 'long') checks.push('longest history ' + ps.volLongPct + '%');
+        if (checks.length) h += '<br>Cross-checks: ' + checks.join(' · ') + '.';
+        const warn = [];
+        if (ps.proxyPct > 0) warn.push('Stand-in ETFs show what a fund\'s type of investment has done (shares, bonds, gold…), not what each manager has done with it. An active fund can hold more or less risk than its index.');
+        if (ps.coveragePct !== null && ps.coveragePct < 70) warn.push('Only ' + ps.coveragePct + '% of your portfolio could be measured; the rest is assumed to swing like the part that was.');
+        if (ps.months !== null && ps.months < 36) warn.push('Under three years of history can miss a bad stretch.');
+        if (ageDays !== null && ageDays > 45) warn.push('This was measured ' + ageDays + ' days ago — measure again to refresh it.');
+        warn.push('Your federal DC pension has no price history, so it is not part of this measure.');
+        warn.push('Past swings are not a promise: this is what these funds have done, not a forecast.');
+        h += warn.map(w => '<div style="color:#a16207; margin-top:4px;">⚠ ' + escHtml(w) + '</div>').join('');
+        st.innerHTML = h;
 
         const yrs = ps.calendarYears || [];
         let t = '';
@@ -279,56 +329,5 @@
             else if (r === 'fail') showSaveBadge('Saved on this device. Could not reach the cloud, try Sync to cloud later');
             /* locked: the passphrase panel opened; the device copy is already saved */
             updateCloudNote();
-        });
-    }
-    function updateCloudNote() {
-        const n = document.getElementById('cloudSaveNote'); if (!n) return;
-        n.textContent = cloudAvailable() ? (cloudOn() ? 'Cloud copy is on: each save also updates your cloud copy.' : 'Saved on this device only. You can turn on a cloud copy from Load scenario in the menu.') : '';
-    }
-    // Every saved scenario goes to the cloud when the copy is turned on.
-    function syncAllToCloud() {
-        const all = getAllProfiles(), ids = Object.keys(all).filter(k => all[k].savedExplicitly);
-        ids.reduce((p, k) => p.then(r => (r === 'locked' || r === 'fail') ? r : window.awrSyncPlan(all[k])), Promise.resolve('ok')).then(function (r) {
-            if (r === 'ok') showSaveBadge('Cloud copy is on: your saved scenarios are in the cloud');
-            else if (r === 'fail') showSaveBadge('Could not reach the cloud. It will sync on your next save');
-            renderProfileManager();
-        });
-    }
-    // A scenario that exists only in the cloud (saved on another device) is copied to this device, then loaded.
-    window.planAdopt = function (p) {
-        const all = getAllProfiles(); p.savedExplicitly = true; all[p.id] = p; putAllProfiles(all);
-        if (window.planCloudMark) window.planCloudMark(p);
-    };
-    function renderCloudBox() {
-        const box = document.getElementById('cloudBox'); if (!box) return;
-        updateCloudNote();
-        if (!cloudAvailable()) { box.innerHTML = ''; return; }
-        const on = cloudOn();
-        box.innerHTML = '<div class="ai-card"><label style="display:flex; gap:10px; align-items:flex-start; font-weight:600;"><input type="checkbox" id="cloudToggle" style="margin-top:4px;"' + (on ? ' checked' : '') + '><span>Also keep a copy in the cloud (to use on other devices)</span></label>' +
-            '<p class="note-text" style="margin:6px 0;">Optional. Every save goes to this device first. With this on, each save also updates an encrypted cloud copy.</p>' +
-            '<button type="button" class="secondary" id="awr-cloud-manage">Manage cloud copies</button><div id="cloudOnly"></div></div>';
-        document.getElementById('cloudToggle').onchange = function () {
-            try { localStorage.setItem(CLOUD_KEY, this.checked ? '1' : '0'); } catch (e) { /* ignore */ }
-            if (this.checked) syncAllToCloud(); else renderProfileManager();
-        };
-        document.getElementById('awr-cloud-manage').onclick = function () { if (window.awrOpenCloud) window.awrOpenCloud(); };
-        if (!window.awrCloudRows) return;
-        (on || !window.awrCloudCount ? Promise.resolve(1) : window.awrCloudCount()).then(function (n) { return n > 0 ? window.awrCloudRows() : []; }).then(function (rows) {
-            const o = document.getElementById('cloudOnly'); if (!o) return;
-            if (rows === null) {
-                o.innerHTML = '<p class="note-text" style="margin:8px 0 4px;">Unlock your cloud copies to see scenarios saved on other devices.</p><button type="button" id="cloudUnlock">Unlock cloud copies</button>';
-                document.getElementById('cloudUnlock').onclick = function () { if (window.awrOpenCloud) window.awrOpenCloud(); };
-                return;
-            }
-            const local = getAllProfiles(), only = rows.filter(r => r.p && r.p.id && !local[r.p.id]);
-            if (!only.length) return;
-            const h = document.createElement('p'); h.style.cssText = 'font-weight:600; margin:10px 0 4px;'; h.textContent = 'Only in the cloud'; o.appendChild(h);
-            only.forEach(function (r) {
-                const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:8px; align-items:center; justify-content:space-between; margin:6px 0;';
-                const nm = document.createElement('strong'); nm.textContent = r.p.name || 'Unnamed scenario';
-                const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Download and load'; bt.style.cssText = 'padding:6px 12px; font-size:12px;';
-                bt.onclick = function () { window.planAdopt(r.p); loadSpecificProfile(r.p.id); };
-                row.appendChild(nm); row.appendChild(bt); o.appendChild(row);
-            });
         });
     }
