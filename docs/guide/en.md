@@ -155,6 +155,8 @@ Under it:
 
 - **Your savings over time.** A chart of all accounts together.
 - **What to do each year.** The year-by-year plan. Switch between the easy cards and the detailed table.
+- **Key dates, income split, Ask an AI and estate.** Your important ages (with a calendar file to download), how much income is paid for life versus taken from savings, a rounded summary you can paste into any AI chatbot, and what would be left to family after tax.
+- **Health and care costs.** The drug plan costs and the home-care credit from 70, with a small calculator. These are for information; they do not change the plan.
 
 At the bottom, **Edit inputs** returns you to the steps and **Test different returns** (at the top of the results) takes you to the Growth step, where you can pick another set of return assumptions and press **Show my plan** to see how it changes your plan. The small green or red percentage under each age shows that year's market gain or loss.
 
