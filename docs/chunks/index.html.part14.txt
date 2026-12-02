@@ -1,4 +1,4 @@
-[index.html lines 4724-5065; generated piece, edit index.html itself]
+[index.html lines 4727-5068; generated piece, edit index.html itself]
 
             // combinedTargetThisYear = regular living expenses + any lump-sum
             // event cost. Comparing against this (not just annualNetNeed)

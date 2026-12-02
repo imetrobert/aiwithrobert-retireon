@@ -1,4 +1,4 @@
-[index.html lines 6172-6402; generated piece, edit index.html itself]
+[index.html lines 6175-6405; generated piece, edit index.html itself]
 
     // Bar chart for the results top: one stacked bar per year, one colour per account you withdraw from that year,
     // the year's total above the bar. Wider than the screen on purpose: it scrolls sideways (bars keep a readable width).

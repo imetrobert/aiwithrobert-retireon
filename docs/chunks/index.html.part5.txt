@@ -1,4 +1,4 @@
-[index.html lines 1238-1544; generated piece, edit index.html itself]
+[index.html lines 1241-1547; generated piece, edit index.html itself]
 
             <details class="fold"><summary>Technical details and assumptions</summary><div class="fold-body">
                 <div id="optimizerReportBanner"></div>

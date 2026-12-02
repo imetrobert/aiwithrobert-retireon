@@ -1,4 +1,4 @@
-[index.html lines 7839-8151; generated piece, edit index.html itself]
+[index.html lines 7851-8163; generated piece, edit index.html itself]
   function sync(){
     var m=document.getElementById('optimizerMode'); if(!m) return;
     var auto=m.value==='auto';

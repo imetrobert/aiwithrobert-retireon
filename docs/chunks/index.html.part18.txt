@@ -1,4 +1,4 @@
-[index.html lines 5896-6171; generated piece, edit index.html itself]
+[index.html lines 5899-6174; generated piece, edit index.html itself]
 
     function fmtCompact(n) {
         const a = Math.abs(n), sign = n < 0 ? '-' : '';

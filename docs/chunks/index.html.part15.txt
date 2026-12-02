@@ -1,4 +1,4 @@
-[index.html lines 5066-5323; generated piece, edit index.html itself]
+[index.html lines 5069-5326; generated piece, edit index.html itself]
 
         document.getElementById('optimizerReportBanner').innerHTML = `
             <div class="optimizer-badge">

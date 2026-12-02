@@ -1,4 +1,4 @@
-[index.html lines 3604-3992; generated piece, edit index.html itself]
+[index.html lines 3607-3995; generated piece, edit index.html itself]
     function updateCloudNote() {
         const n = document.getElementById('cloudSaveNote'); if (!n) return;
         n.textContent = cloudAvailable() ? (cloudOn() ? 'Cloud copy is on: each save also updates your cloud copy.' : 'Saved on this device only. You can turn on a cloud copy from Load scenario in the menu.') : '';

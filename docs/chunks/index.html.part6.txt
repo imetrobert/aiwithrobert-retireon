@@ -1,4 +1,4 @@
-[index.html lines 1545-2085; generated piece, edit index.html itself]
+[index.html lines 1548-2088; generated piece, edit index.html itself]
 
             <div class="asset-row" id="eventCard1">
                 <h4>Event 1</h4>

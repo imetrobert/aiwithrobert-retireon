@@ -1,4 +1,4 @@
-[index.html lines 7204-7497; generated piece, edit index.html itself]
+[index.html lines 7216-7509; generated piece, edit index.html itself]
     function expUpdateTotal() {
         const sm = expShareMode(), cp = hhIsCouple(), u = expDraft.freq, w = freqWord(u), all = expTotal(expDraft.items, u), mine = expSpend(expDraft.items, u);
         let showAll = sm && Math.abs(all - mine) > 0.004;

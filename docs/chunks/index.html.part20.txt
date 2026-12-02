@@ -1,8 +1,17 @@
-[index.html lines 6403-6656; generated piece, edit index.html itself]
+[index.html lines 6406-6657; generated piece, edit index.html itself]
     function careCalc() {
         const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
         const c = parseFloat(document.getElementById('careCost').value) || 0, cr = careCredit(c, window._careInc || 0, window._careCouple);
         document.getElementById('careOut').textContent = c > 0 ? (fr ? 'Crédit estimé : environ ' : 'Estimated credit: about ') + '$' + Math.round(cr).toLocaleString('en-CA') + (fr ? ' par année, remboursé même si vous ne payez pas d’impôt.' : ' a year, paid even if you owe no tax.') : '';
+    }
+    // ---- OAS from years in Canada (2026-12-02): years after 18 / 40 of the full pension; none under 10 years.
+    // OAS_FULL_MONTHLY = Service Canada maximum at 65 to 74 (Oct-Dec 2026). Update with the tax rules.
+    const OAS_FULL_MONTHLY = 762.50;
+    function oasPartial(years) { const y = Math.floor(Number(years) || 0); return y < 10 ? 0 : Math.round(OAS_FULL_MONTHLY * Math.min(y, 40) / 40 * 100) / 100; }
+    function oasFromYears() {
+        const y = document.getElementById('oasYearsCanada').value;
+        if (y === '' || y == null) return;
+        document.getElementById('oasMonthlyAmt').value = oasPartial(y).toFixed(2);
     }
     function planSummaryHtml(rows, p, PA, OA, shortAge) {
         const ACCS = [['rrsp', 'RRSP / RRIF', 'rrspDraw'], ['rlif', 'Unlocked RRSP / RRIF', 'rlifUnlockedDraw'], ['lira', 'Locked-in (federal pension + LIRA)', 'liraDraw'], ['nonReg', 'Non-registered savings', 'nonRegDraw'], ['ftq', 'FTQ fund', 'ftqDraw'], ['tfsa', 'TFSA', 'tfsaDraw']];
@@ -241,15 +250,4 @@
         s.currentTfsa = p.spouseTfsa || 0; s.contribTfsa = p.spouseContribTfsa || 0; s.optimizerMode = 'manual';
         HH.legacy = (p.spouseDbSalary > 0) ? 'pension' : 'yes';
         return s;
-    }
-    function hhEnsureSpouse() { if (!HH.spouse) { HH.spouse = hhBlank(HH.who === 'me' ? getFormProfile() : HH.me); HH.visited = false; } }
-    function getProfileData() {
-        const raw = getFormProfile();
-        if (raw.calcMode !== 'couple') { HH.me = raw; return raw; }
-        hhEnsureSpouse();
-        let me;
-        if (HH.who === 'spouse') { HH.spouse = raw; me = Object.assign({}, HH.me); }
-        else { HH.me = raw; me = raw; }
-        me.hhSpouse = hhStrip(HH.spouse); me.hhSplit = HH.split; me.hhPis = HH.pis; me.hhRoll = HH.roll; me.hhSurvPct = HH.survPct; me.hhNames = { me: HH.names.me, sp: HH.names.sp };
-        return me;
     }

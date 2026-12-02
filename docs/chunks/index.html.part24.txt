@@ -1,4 +1,4 @@
-[index.html lines 7498-7838; generated piece, edit index.html itself]
+[index.html lines 7510-7850; generated piece, edit index.html itself]
 
     function buildAiPrompt() {
         const fieldLines = AI_FIELDS.map(f => {

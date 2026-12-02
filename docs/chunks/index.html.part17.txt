@@ -1,4 +1,4 @@
-[index.html lines 5540-5895; generated piece, edit index.html itself]
+[index.html lines 5543-5898; generated piece, edit index.html itself]
 
     // ---- Live "what is this in future dollars?" hints under each life event ----
     function updateEventFutureHints() {

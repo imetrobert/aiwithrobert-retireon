@@ -1,4 +1,4 @@
-[index.html lines 3993-4370; generated piece, edit index.html itself]
+[index.html lines 3996-4373; generated piece, edit index.html itself]
 
     // ============================================================
     // INFLATION: spending is entered in TODAY'S dollars and grows with

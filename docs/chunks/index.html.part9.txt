@@ -1,4 +1,4 @@
-[index.html lines 2865-3271; generated piece, edit index.html itself]
+[index.html lines 2868-3274; generated piece, edit index.html itself]
     function estimateMarginalRate(taxableIncome, age, rules) {
         const t1 = calculateTax(taxableIncome, age, 0, rules).totalTax;
         const t2 = calculateTax(taxableIncome + 1000, age, 0, rules).totalTax;
