@@ -1,0 +1,379 @@
+[index.html lines 2968-3345; generated piece, edit index.html itself]
+
+        document.getElementById('cppMonthlyAmt').value = p.cppMonthlyAmt ?? 1150;
+        document.getElementById('oasMonthlyAmt').value = p.oasMonthlyAmt ?? 762.50;
+        document.getElementById('optimizerMode').value = p.optimizerMode ?? 'auto'; if (window.syncStartAgeFields) window.syncStartAgeFields();
+        document.getElementById('cppStartAge').value = p.cppStartAge ?? 65;
+        document.getElementById('oasStartAge').value = p.oasStartAge ?? 65;
+
+        document.getElementById('spouseCppMonthlyAmt').value = p.spouseCppMonthlyAmt ?? 1150;
+        document.getElementById('spouseOasMonthlyAmt').value = p.spouseOasMonthlyAmt ?? 762.50;
+        document.getElementById('spouseCppStartAge').value = p.spouseCppStartAge ?? 65;
+        document.getElementById('spouseOasStartAge').value = p.spouseOasStartAge ?? 65;
+        document.getElementById('spouseDbSalary').value = p.spouseDbSalary ?? 0;
+        document.getElementById('spouseRetirementAge').value = p.spouseRetirementAge ?? 65;
+        document.getElementById('spouseDbStartYear').value = p.spouseDbStartYear ?? 2010;
+        document.getElementById('spouseTfsa').value = p.spouseTfsa ?? 0;
+        document.getElementById('spouseContribTfsa').value = p.spouseContribTfsa ?? 0;
+
+        document.getElementById('returnPre').value = p.returnPre ?? 6.0;
+        document.getElementById('returnModel').value = p.returnModel ?? 'flat';
+        document.getElementById('returnPost').value = p.returnPost ?? 4.5;
+        document.getElementById('mcAvgReturn').value = p.mcAvgReturn ?? 4.5;
+        document.getElementById('mcVolatility').value = p.mcVolatility ?? 10.0;
+        portfolioStats = validatePortfolioStats(p.portfolioStats);
+        updateMcVolAvailability();
+        document.getElementById('mcVolBasis').value = p.mcVolBasis || 'recent';
+        document.getElementById('mcVolSource').value = p.mcVolSource || 'manual';
+        document.getElementById('mcRepeatable').checked = !!p.mcRepeatable;
+        applyMcVolSource();
+        document.getElementById('customSeqType').value = p.customSeqType ?? 'bear_early';
+        document.getElementById('customFallbackReturn').value = p.customFallbackReturn ?? 4.5;
+
+        document.getElementById('lifeExpectancy').value = p.lifeExpectancy ?? 90;
+        toggleSpouseMode();
+        toggleReturnSubConfigs();
+        toggleRlifBlock();
+        toggleRlifFields();
+        populateEvents(p.events || []);
+        populateRecurringEvents(p.recurringEvents || []);
+    }
+
+    // Life events: up to 10 fixed slots. populateEvents fills them from a
+    // saved profile; collectEvents reads them back for getProfileData().
+    function populateEvents(events) {
+        for (let n = 1; n <= 10; n++) {
+            const e = events[n - 1] || {};
+            document.getElementById('event' + n + 'Name').value = e.name || '';
+            document.getElementById('event' + n + 'Amount').value = e.amount || 0;
+            document.getElementById('event' + n + 'Age').value = e.age || '';
+            document.getElementById('event' + n + 'Month').value = e.month || 1;
+            hhSetPct('event' + n + 'Pct', e.pct);
+        }
+    }
+
+    function collectEvents() {
+        const events = [];
+        for (let n = 1; n <= 10; n++) {
+            events.push({
+                name: document.getElementById('event' + n + 'Name').value.trim(),
+                amount: parseFloat(document.getElementById('event' + n + 'Amount').value) || 0,
+                age: parseFloat(document.getElementById('event' + n + 'Age').value) || 0,
+                month: parseFloat(document.getElementById('event' + n + 'Month').value) || 1,
+                pct: hhPctVal('event' + n + 'Pct')
+            });
+        }
+        return events;
+    }
+
+    function clearEvent(n) {
+        document.getElementById('event' + n + 'Name').value = '';
+        document.getElementById('event' + n + 'Amount').value = 0;
+        document.getElementById('event' + n + 'Age').value = '';
+        document.getElementById('event' + n + 'Month').value = 1;
+        hhSetPct('event' + n + 'Pct', null);
+    }
+
+    // Recurring events: same idea as one-time events, but active for every
+    // year from startAge through endAge (inclusive) instead of a single age.
+    function populateRecurringEvents(recurringEvents) {
+        for (let n = 1; n <= 10; n++) {
+            const e = recurringEvents[n - 1] || {};
+            document.getElementById('recur' + n + 'Name').value = e.name || '';
+            document.getElementById('recur' + n + 'Amount').value = e.amount || 0;
+            document.getElementById('recur' + n + 'StartAge').value = e.startAge || '';
+            document.getElementById('recur' + n + 'EndAge').value = e.endAge || '';
+            document.getElementById('recur' + n + 'Month').value = e.month || 1;
+            hhSetPct('recur' + n + 'Pct', e.pct);
+        }
+    }
+
+    function collectRecurringEvents() {
+        const events = [];
+        for (let n = 1; n <= 10; n++) {
+            const startAge = parseFloat(document.getElementById('recur' + n + 'StartAge').value) || 0;
+            let endAge = parseFloat(document.getElementById('recur' + n + 'EndAge').value) || 0;
+            // A mistakenly lower end age becomes a single-year event at
+            // startAge rather than silently matching no year at all.
+            if (endAge < startAge) endAge = startAge;
+            events.push({
+                name: document.getElementById('recur' + n + 'Name').value.trim(),
+                amount: parseFloat(document.getElementById('recur' + n + 'Amount').value) || 0,
+                startAge, endAge,
+                month: parseFloat(document.getElementById('recur' + n + 'Month').value) || 1,
+                pct: hhPctVal('recur' + n + 'Pct')
+            });
+        }
+        return events;
+    }
+
+    function clearRecurringEvent(n) {
+        document.getElementById('recur' + n + 'Name').value = '';
+        document.getElementById('recur' + n + 'Amount').value = 0;
+        document.getElementById('recur' + n + 'StartAge').value = '';
+        document.getElementById('recur' + n + 'EndAge').value = '';
+        document.getElementById('recur' + n + 'Month').value = 1;
+        hhSetPct('recur' + n + 'Pct', null);
+    }
+
+    function toggleSpouseMode() {   // the old joint-entry blocks stay hidden: a spouse now fills in their own full form (household mode)
+        document.getElementById('spouseBlock').style.display = 'none';
+        document.getElementById('spouseAssetBlock').style.display = 'none';
+        if (typeof hhOnMode === 'function') hhOnMode();
+    }
+
+    function toggleReturnSubConfigs() {
+        const model = document.getElementById('returnModel').value;
+        document.getElementById('flatConfigBox').style.display = model === 'flat' ? 'block' : 'none';
+        document.getElementById('mcConfigBox').style.display = model === 'montecarlo' ? 'block' : 'none';
+        document.getElementById('mcImportHint').style.display = model === 'montecarlo' ? 'block' : 'none';
+        document.getElementById('customConfigBox').style.display = model === 'custom' ? 'block' : 'none';
+    }
+
+    function updateSpendFrequencyLabel() {
+        const freq = document.getElementById('spendFrequency').value;
+        document.getElementById('spendAmountLabel').innerText = 'Everyday spending you want each ' + freqWord(freq) + ', after tax ($)';
+        document.getElementById('spendFrequencyNote').innerText = 'Today\'s dollars. We turn it into a yearly amount.';
+    }
+
+    function pensionOn(kind) {
+        const t = (document.getElementById('pensionType') || {}).value || 'both';
+        return t === 'both' || t === kind;
+    }
+    function syncPensionType() {
+        const dc = pensionOn('dc'), db = pensionOn('db');
+        document.getElementById('dbCard').style.display = db ? '' : 'none';
+        document.getElementById('dcFields').style.display = dc ? '' : 'none';
+        (function (h) { return h.querySelector('.ch-title') || h; })(document.getElementById('dcHeading')).textContent = dc ? 'Federal-employer pension (DC)' : 'Federal locked-in limits';
+        toggleRlifBlock();
+        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
+    }
+
+    function toggleRlifBlock() {
+        // Both Ontario-regulated and federal locked-in money can use the one-time 50% unlock, so the block always shows.
+        document.getElementById('rlifUnlockBlock').style.display = 'block';
+    }
+
+    function toggleRlifFields() {
+        const enabled = document.getElementById('rlifUnlockEnabled').checked;
+        document.getElementById('rlifUnlockFields').style.display = enabled ? 'block' : 'none';
+    }
+
+    function updateProgress() {
+        const progress = ((currentStep - 1) / totalSteps) * 100;
+        document.getElementById('progressFill').style.width = `${progress}%`;
+    }
+
+    // Life events screen: Save keeps the changes, Cancel puts back what was there when the screen was opened.
+    let evReturn = 1, evSnap = null;
+    function evFields() { return document.querySelectorAll('.question-step[data-step="7"] input, .question-step[data-step="7"] select'); }
+    function evOpen() {
+        const a = document.querySelector('.question-step.active'), from = a ? a.getAttribute('data-step') : '1';
+        if (from === '7') return;
+        evReturn = parseInt(from, 10) || 1; if (evReturn === 7) evReturn = 1;
+        evSnap = {}; evFields().forEach(el => { if (el.id) evSnap[el.id] = el.value; });
+    }
+    function evSave() {
+        try { saveProfileProgress(); showSaveBadge('Saved for this scenario'); } catch (e) { /* ignore */ }
+        evSnap = null; showStep(evReturn);
+    }
+    function evCancel() {
+        if (evSnap) evFields().forEach(el => { if (el.id && el.id in evSnap && el.value !== evSnap[el.id]) { el.value = evSnap[el.id]; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } });
+        evSnap = null; showStep(evReturn);
+    }
+
+    function showStep(step) {
+        if (step === 7) evOpen();
+        document.querySelectorAll('.question-step').forEach(el => el.classList.remove('active'));
+        const target = document.querySelector(`.question-step[data-step="${step}"]`);
+        if (target) {
+            target.classList.add('active');
+            if (typeof hhUi === 'function') hhUi();
+            currentStep = step > 3 ? 3 : step;
+            if (step <= 3) updateProgress();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (typeof updateStepper === 'function') { updateStepper(step); refreshCollapsibleSummaries(); }
+        }
+    }
+
+    function nextStep() { if (currentStep < totalSteps) showStep(currentStep + 1); }
+    function prevStep() { if (currentStep > 1) showStep(currentStep - 1); }
+    // ---- Monte Carlo volatility: lock it to the portfolio's own history ----
+    // A portfolio analysis can measure how much the funds you hold today actually swung (as one blended portfolio,
+    // current weights, price history). Choosing "My portfolio's own history" fixes the standard deviation to
+    // that measured number — it is saved with the profile, so the same profile always uses the same figure.
+    let portfolioStats = null;
+
+    function validatePortfolioStats(ps) {
+        const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+        const opt = (v, lo, hi) => v === null || v === undefined || num(v, lo, hi);
+        if (!ps || typeof ps !== 'object') return null;
+        if (!num(ps.volPct, 0.1, 60) || !opt(ps.volLongPct, 0.1, 60)) return null;
+        if (!opt(ps.rolling12VolPct, 0, 100) || !opt(ps.calendarYearVolPct, 0, 100) || !opt(ps.meanAnnualPct, -100, 500) || !opt(ps.geoAnnualPct, -100, 500) || !opt(ps.worst12mPct, -100, 500)) return null;
+        const years = Array.isArray(ps.calendarYears) ? ps.calendarYears : [];
+        if (years.length > 20 || !years.every(y => y && Number.isInteger(y.year) && y.year > 1950 && y.year < 2200 && num(y.returnPct, -100, 500))) return null;
+        return {
+            asOf: typeof ps.asOf === 'string' ? ps.asOf : null,
+            months: Number.isInteger(ps.months) ? ps.months : null,
+            window: typeof ps.window === 'string' ? ps.window.slice(0, 40) : '',
+            coveragePct: num(ps.coveragePct, 0, 100) ? ps.coveragePct : null,
+            ownCoveragePct: num(ps.ownCoveragePct, 0, 100) ? ps.ownCoveragePct : null,
+            proxyPct: num(ps.proxyPct, 0, 100) ? ps.proxyPct : null,
+            proxied: (Array.isArray(ps.proxied) ? ps.proxied : []).slice(0, 15)
+                .filter(x => x && typeof x.name === 'string' && typeof x.proxy === 'string')
+                .map(x => ({ name: x.name.slice(0, 80), proxy: x.proxy.slice(0, 20), sharePct: num(x.sharePct, 0, 100) ? x.sharePct : null })),
+            unmeasured: (Array.isArray(ps.unmeasured) ? ps.unmeasured : []).slice(0, 10).filter(x => typeof x === 'string').map(x => x.slice(0, 160)),
+            volPct: ps.volPct,
+            volLongPct: ps.volLongPct == null ? null : ps.volLongPct,
+            monthsLong: Number.isInteger(ps.monthsLong) ? ps.monthsLong : null,
+            rolling12VolPct: ps.rolling12VolPct == null ? null : ps.rolling12VolPct,
+            calendarYearVolPct: ps.calendarYearVolPct == null ? null : ps.calendarYearVolPct,
+            calendarYears: years.map(y => ({ year: y.year, returnPct: y.returnPct })),
+            meanAnnualPct: ps.meanAnnualPct == null ? null : ps.meanAnnualPct,
+            geoAnnualPct: ps.geoAnnualPct == null ? null : ps.geoAnnualPct,
+            worst12mPct: ps.worst12mPct == null ? null : ps.worst12mPct
+        };
+    }
+
+    // The measured figure for the chosen look-back, one decimal (the planner's own precision).
+    function mcVolFromStats(basis) {
+        if (!portfolioStats) return null;
+        const v = (basis === 'long' && portfolioStats.volLongPct != null) ? portfolioStats.volLongPct : portfolioStats.volPct;
+        return v == null ? null : Math.round(v * 10) / 10;
+    }
+
+    function updateMcVolAvailability() {
+        const has = !!portfolioStats && mcVolFromStats('recent') != null;
+        document.getElementById('mcVolPortfolioOpt').disabled = !has;
+        const longOpt = document.querySelector('#mcVolBasis option[value="long"]');
+        longOpt.disabled = !(has && portfolioStats.volLongPct != null);
+        document.getElementById('mcVolHint').style.display = has ? 'none' : 'block';
+    }
+
+    function applyMcVolSource() {
+        updateMcVolAvailability();
+        const srcEl = document.getElementById('mcVolSource'), basisEl = document.getElementById('mcVolBasis');
+        const input = document.getElementById('mcVolatility');
+        const has = !!portfolioStats && mcVolFromStats('recent') != null;
+        if (srcEl.value === 'portfolio' && !has) srcEl.value = 'manual';
+        if (basisEl.value === 'long' && basisEl.querySelector('option[value="long"]').disabled) basisEl.value = 'recent';
+        const portfolio = srcEl.value === 'portfolio';
+        document.getElementById('mcPortfolioBox').style.display = portfolio ? 'block' : 'none';
+        input.readOnly = portfolio;
+        // When the portfolio's own history sets the number, the box is hidden (the figure is shown in the blue panel above)
+        input.style.display = portfolio ? 'none' : '';
+        document.getElementById('mcVolLabel').style.display = portfolio ? 'none' : '';
+        if (portfolio) document.getElementById('mcVolHint').style.display = 'none';
+        input.style.background = portfolio ? '#e2e8f0' : '';
+        if (portfolio) input.value = mcVolFromStats(basisEl.value);
+        renderPortfolioStatus();
+    }
+
+    function renderPortfolioStatus() {
+        const st = document.getElementById('mcPortfolioStatus'), body = document.getElementById('mcPortfolioYearsBody');
+        const ps = portfolioStats;
+        if (!ps || document.getElementById('mcVolSource').value !== 'portfolio') { st.innerHTML = ''; body.innerHTML = ''; return; }
+        const basis = document.getElementById('mcVolBasis').value;
+        const used = mcVolFromStats(basis);
+        const when = ps.asOf ? new Date(ps.asOf) : null;
+        const ageDays = when ? Math.floor((Date.now() - when.getTime()) / 86400000) : null;
+        let h = '<strong>' + used + '% a year</strong> — measured from the actual price history of the funds you hold today, treated as one portfolio at today\'s weights. ';
+        h += basis === 'long' ? ps.monthsLong + ' months of history. ' : ps.months + ' months (' + escHtml(ps.window) + '). ';
+        if (ps.coveragePct !== null) {
+            h += ps.coveragePct + '% of your portfolio\'s value could be measured';
+            if (ps.proxyPct > 0 && ps.ownCoveragePct !== null) h += ' — ' + ps.ownCoveragePct + '% from your funds\' own price history and ' + ps.proxyPct + '% estimated through index ETFs standing in for funds that have none';
+            h += '. ';
+        }
+        if (when) h += 'Measured ' + escHtml(when.toLocaleDateString()) + '. ';
+        const checks = [];
+        if (ps.calendarYearVolPct != null) checks.push('calendar years ' + ps.calendarYearVolPct + '%');
+        if (ps.rolling12VolPct != null) checks.push('rolling 12-month ' + ps.rolling12VolPct + '%');
+        if (ps.volLongPct != null && basis !== 'long') checks.push('longest history ' + ps.volLongPct + '%');
+        if (checks.length) h += '<br>Cross-checks: ' + checks.join(' · ') + '.';
+        const warn = [];
+        if (ps.proxyPct > 0) warn.push('Stand-in ETFs show what a fund\'s type of investment has done (shares, bonds, gold…), not what each manager has done with it. An active fund can hold more or less risk than its index.');
+        if (ps.coveragePct !== null && ps.coveragePct < 70) warn.push('Only ' + ps.coveragePct + '% of your portfolio could be measured; the rest is assumed to swing like the part that was.');
+        if (ps.months !== null && ps.months < 36) warn.push('Under three years of history can miss a bad stretch.');
+        if (ageDays !== null && ageDays > 45) warn.push('This was measured ' + ageDays + ' days ago — measure again to refresh it.');
+        warn.push('Your federal DC pension has no price history, so it is not part of this measure.');
+        warn.push('Past swings are not a promise: this is what these funds have done, not a forecast.');
+        h += warn.map(w => '<div style="color:#a16207; margin-top:4px;">⚠ ' + escHtml(w) + '</div>').join('');
+        st.innerHTML = h;
+
+        const yrs = ps.calendarYears || [];
+        let t = '';
+        if (yrs.length) {
+            t += '<table style="border-collapse:collapse; width:100%; max-width:300px;">';
+            yrs.forEach(y => {
+                t += '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:2px 6px;">' + y.year + '</td><td style="padding:2px 6px; text-align:right; font-variant-numeric:tabular-nums; color:' +
+                    (y.returnPct < 0 ? '#b91c1c' : '#047857') + ';">' + (y.returnPct >= 0 ? '+' : '') + y.returnPct + '%</td></tr>';
+            });
+            t += '</table>';
+            const ex = [];
+            if (ps.meanAnnualPct != null) ex.push('average ' + (ps.meanAnnualPct >= 0 ? '+' : '') + ps.meanAnnualPct + '%/yr');
+            if (ps.geoAnnualPct != null) ex.push('compound ' + (ps.geoAnnualPct >= 0 ? '+' : '') + ps.geoAnnualPct + '%/yr');
+            if (ps.worst12mPct != null) ex.push('worst 12 months ' + ps.worst12mPct + '%');
+            if (ex.length) t += '<div style="margin-top:4px; color:#475569;">' + ex.join(' · ') + '</div>';
+            t += '<div style="margin-top:4px; color:#64748b;">Full calendar years only, for the funds you hold today. This is the history behind the number, not the return the planner assumes — that is the Base Average Return above.</div>';
+        } else {
+            t = '<span style="color:#64748b;">Not enough full calendar years of history yet.</span>';
+        }
+        // What stands in for what, and what could not be measured at all — nothing about the number is hidden.
+        if ((ps.proxied || []).length) {
+            t += '<div style="margin-top:8px; font-weight:600;">Funds measured through a stand-in ETF</div><table style="border-collapse:collapse; width:100%;">';
+            ps.proxied.forEach(x => {
+                t += '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:2px 6px;">' + escHtml(x.name) + '</td><td style="padding:2px 6px; white-space:nowrap;">→ ' + escHtml(x.proxy) +
+                    (x.sharePct !== null ? '</td><td style="padding:2px 6px; text-align:right;">' + x.sharePct + '%' : '</td><td></td>') + '</td></tr>';
+            });
+            t += '</table>';
+        }
+        if ((ps.unmeasured || []).length) {
+            t += '<div style="margin-top:8px; font-weight:600;">Not measured</div>' + ps.unmeasured.map(u => '<div style="color:#475569;">• ' + escHtml(u) + '</div>').join('');
+        }
+        body.innerHTML = t;
+    }
+
+    // Run fn with a fixed random stream so the same inputs always give the same result (and different
+    // scenarios face the same random markets). Restores the real random source afterwards.
+    let mcSeedShift = 0, mcRerunN = 0;   // bumped by the Re-run another scenario button; both reset by Show my plan
+    function withRepeatableRandom(enabled, fn) {
+        if (!enabled) return fn();
+        const saved = Math.random;
+        let a = (0x2F6B1D + mcSeedShift * 0x9E3779B1) | 0;
+        Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+        try { return fn(); } finally { Math.random = saved; }
+    }
+
+    function editProfile() { showStep(1); }
+
+    // Number from a field; only a blank/invalid entry falls back to the default, so a typed 0 stays 0.
+    function numOr(id, fallback) { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? fallback : v; }
+
+    function getFormProfile() {
+        // Reuse the id of whatever profile is currently loaded so repeated
+        // "Save" clicks while working through the wizard update the SAME
+        // archived entry instead of creating a pile of partial in-progress
+        // saves. A new id is only minted the first time this browser saves,
+        // or after "New Scenario" is used to intentionally start a fresh one.
+        let existingId = null;
+        try {
+            const existing = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
+            if (existing && existing.id) existingId = existing.id;
+        } catch (e) { /* fall through to minting a new id */ }
+
+        return {
+            id: existingId || ('Profile_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+            timestamp: new Date().toLocaleString(),
+            timestampMs: Date.now(),
+            name: (document.getElementById('profileName').value || '').trim(),
+            calcMode: document.getElementById('calcMode').value,
+            currentAge: parseFloat(document.getElementById('currentAge').value) || 0,
+            alreadyRetired: document.getElementById('alreadyRetired').checked,
+            targetAge: document.getElementById('alreadyRetired').checked ? (parseFloat(document.getElementById('currentAge').value) || 0) : (parseFloat(document.getElementById('targetAge').value) || 0),
+            spouseAge: parseFloat(document.getElementById('spouseAge').value) || 0,
+            spendFrequency: document.getElementById('spendFrequency').value,
+            spendAmount: expState().on ? expSpend(EXP.items, EXP.freq) : (parseFloat(document.getElementById('spendAmount').value) || 0),
+            otherIncOn: oiDeclared(), otherIncAmt: Math.max(0, parseFloat(document.getElementById('otherIncAmt').value) || 0), otherIncBasis: document.getElementById('otherIncBasis').value,
+            otherIncListOn: OI.on, otherIncList: Object.assign({}, OI.list),
+            ...hsProfile(),
+            expenseOn: expState().on, expenseFreq: EXP.freq, expenseItems: EXP.items.map(i => ({ name: i.name, amount: i.amount, freq: i.freq, pct: (i.pct === undefined ? null : i.pct) })),

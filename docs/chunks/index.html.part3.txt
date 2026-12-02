@@ -1,0 +1,338 @@
+[index.html lines 593-929; generated piece, edit index.html itself]
+
+<nav class="stepper" id="stepper" aria-label="Plan steps">
+    <div class="stepper-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="stepper-steps">
+        <button type="button" class="step-pill active" data-pill="1" onclick="goStep(1)"><span class="step-num"><span>1</span></span>You</button>
+        <button type="button" class="step-pill" data-pill="2" onclick="goStep(2)"><span class="step-num"><span>2</span></span>Money</button>
+        <button type="button" class="step-pill" data-pill="3" onclick="goStep(3)"><span class="step-num"><span>3</span></span>Returns</button>
+        <button type="button" class="step-pill" data-pill="4" onclick="goStep(4)"><span class="step-num"><span>4</span></span>Results</button>
+    </div>
+</nav>
+
+<main class="container">
+
+    <div id="quizForm">
+        <div id="hhBar" class="hh-bar" hidden><span>Filling in:</span><button type="button" class="hh-seg active" id="hhBtnMe" onclick="hhSwitch('me')">You</button><button type="button" class="hh-seg" id="hhBtnSp" onclick="hhSwitch('spouse')">Your spouse</button><div class="hh-note"><span id="hhNote1"></span><span id="hhNote2"></span><span id="hhNote3"></span></div></div>
+        <div class="question-step active" data-step="1">
+            <div class="step-head"><div class="eyebrow">Step 1 of 3</div><h2>About you</h2><p>Who is retiring, and when. The numbers shown are examples — replace them with yours.</p></div>
+            
+            <details class="fold" id="gatherList"><summary>Before you start: what to gather (about 10 minutes)</summary><div class="fold-body"><p style="margin:0 0 0.4rem;font-size:0.85rem;color:var(--medium-gray)">Having these nearby makes the next screens quick. Nothing is required: leave a box at 0 or use a rough number, and your work is saved on this device so you can come back to it.</p><ul style="margin:0.3rem 0 0.3rem 1.1rem;padding:0;"><li>Balances of your <strong>RRSP</strong> and <strong>TFSA</strong></li><li>Any <strong>locked-in account</strong> (LIRA or LIF), and whether it is regulated in Ontario or federally</li><li>Your <strong>employer pension</strong> statement: a monthly amount for life, or an account balance</li><li>Your <strong>CPP</strong> and <strong>OAS</strong> estimates (My Service Canada Account)</li><li>Savings that are <strong>not</strong> in a registered account</li><li>What you want to spend each month <strong>after tax</strong>, and any big one-time costs (trip, roof, helping a child)</li></ul></div></details>
+
+            <label for="profileName">Name this plan (optional)</label>
+            <input type="text" id="profileName" maxlength="60" placeholder="e.g. Base case, Retire at 55, Bear market test">
+
+            <label for="calcMode">Are you filling this out for you, or for you and a spouse?</label>
+            <select id="calcMode" onchange="toggleSpouseMode()">
+                <option value="single">Just me</option>
+                <option value="couple">Me and my spouse</option>
+            </select>
+            <span class="note-text">If you choose both, you fill in your own details first, then your spouse's separately. They are only combined on the results screen, in a household view. Only choose this if your spouse is willing to share their financial details with you, because you will both be able to see each other's figures.</span>
+            <div id="hhNamesRow" class="hh-names" hidden>
+                <label for="hhNameMe">Your first name (optional)</label>
+                <input type="text" id="hhNameMe" maxlength="30" oninput="hhNameInput()">
+                <label for="hhNameSp">Your spouse's first name (optional)</label>
+                <input type="text" id="hhNameSp" maxlength="30" oninput="hhNameInput()">
+            </div>
+            <label for="livesAlone" style="display:none">Do you live alone?</label>
+            <select id="livesAlone" style="display:none">
+                <option value="yes">Yes, I live alone</option>
+                <option value="no">No, I live with a spouse/partner or others</option>
+            </select>
+
+            <div class="row">
+                <div>
+                    <label for="currentAge">Your age today</label>
+                    <input type="number" id="currentAge" value="55" min="18" max="90">
+                </div>
+                <div>
+                    <label for="targetAge">Age you want to retire</label>
+                    <input type="number" id="targetAge" value="65" min="50" max="75">
+                </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-weight:600;">
+                <input type="checkbox" id="alreadyRetired" onchange="toggleAlreadyRetired()" style="width:auto; margin:0;">
+                I am already retired
+            </label>
+            <span class="note-text" id="alreadyRetiredNote" style="display:none;">The plan starts this year at your current age, using your balances as they are today. Contributions are ignored, and spending, benefits and tax rules start at today's values. If you already collect CPP or OAS, switch the optimizer to Manual and enter the age you started.</span>
+
+            <label for="otherIncDecl">Will you have other income during retirement?</label>
+            <select id="otherIncDecl" onchange="oiUi(true)">
+                <option value="no">No</option>
+                <option value="yes">Yes (work, rental, business)</option>
+            </select>
+            <span class="note-text">If yes, a card appears in Step 2. CPP, OAS and employer pensions have their own cards.</span>
+
+            <label for="homeSaleDecl">Do you plan to sell your home during retirement?</label>
+            <select id="homeSaleDecl" onchange="hsUi(true)">
+                <option value="no">No</option>
+                <option value="downsize">Yes, and move to a smaller home</option>
+                <option value="rent">Yes, and rent instead</option>
+            </select>
+            <span class="note-text">If yes, a card appears in Step 2. The money from selling your main home is not taxed. The planner invests what is left in the account you choose. As a couple, answer on one person's form only.</span>
+
+            <div id="spouseBlock" class="spouse-section">
+                <label for="spouseAge">Your spouse’s age today</label>
+                <input type="number" id="spouseAge" value="55" min="18" max="90">
+                <span class="note-text">Used to independently track when your spouse becomes eligible for their own CPP/OAS/workplace pension — no longer assumed to match your age track.</span>
+            </div>
+
+            <details class="fold" id="stmtShortcut"><summary id="stmtSum">Read your CPP contributions statement (Service Canada)</summary><div class="fold-body" id="stmtBody"></div></details>
+
+            <details class="fold" id="aiShortcut"><summary>Optional shortcut: fill this in with an AI chat</summary><div class="fold-body"><p style="margin:0 0 0.4rem;font-size:0.85rem;color:var(--medium-gray)">You can skip this. The screens that follow work on their own. If you try it, the chat takes roughly 5 to 15 minutes depending on the assistant and how many statements you share.</p>
+<div class="ai-card" id="aiPersonalizeCard">
+                <span class="ai-badge">✨ Optional · about 5 to 15 minutes</span>
+                <h3>Personalize with AI</h3>
+                <p>Let ChatGPT, Claude, Gemini or any AI assistant interview you and fill in this planner. This page never sends anything anywhere — you copy and paste.</p>
+                <ol class="ai-steps">
+                    <li>Tap <strong>Copy the prompt</strong> below.</li>
+                    <li>Paste it into your AI chat. <strong>Attach your statements</strong> (photos, screenshots or PDFs) if you have them, then answer its questions.</li>
+                    <li>Paste the code block it gives you back here, then <strong>Preview</strong> and <strong>Apply</strong>.</li>
+                </ol>
+                <button type="button" class="save-btn" onclick="copyAiPrompt()">📋 Copy the prompt</button>
+                <details class="fold" id="aiPromptDetails"><summary>Show the prompt text</summary><div class="fold-body"><textarea id="aiPromptText" readonly rows="6"></textarea></div></details>
+                <details class="fold" id="aiPasteDetails"><summary>Paste the AI’s answer</summary><div class="fold-body">
+                    <textarea id="aiImportJson" rows="5" placeholder='Paste the whole block here — it starts with {"format":"ontario-retirement-profile"'></textarea>
+                    <label for="aiImportFile" style="font-weight:400;">Or choose a saved .json file:</label>
+                    <input type="file" id="aiImportFile" accept=".json,application/json,text/plain" onchange="loadAiFile(this)">
+                    <div id="aiImportPreview"></div>
+                    <div class="btn-row">
+                        <button type="button" class="secondary" onclick="previewAiImport()">Preview</button>
+                        <button type="button" class="save-btn" id="aiApplyBtn" hidden onclick="applyAiImport()">Apply ticked values</button>
+                    </div>
+                </div></details>
+                <p style="margin:0.6rem 0 0; font-size:0.76rem;">Privacy tip: statements go to your own AI assistant, never to this page. Before attaching, hide or crop your name, SIN and account numbers; rough figures are enough. Always review what gets filled in.</p>
+            </div>
+            </div></details>
+
+            <div class="btn-group step-nav">
+                <button type="button" onclick="nextStep()">Next: Your money →</button>
+            </div>
+        </div>
+
+        <div class="question-step" data-step="2">
+            <div class="step-head"><div class="eyebrow">Step 2 of 3</div><h2>Your money</h2><p>Everyday spending, accounts and pensions. Tap a card to open it. Amounts marked “example” are placeholders: replace them with yours, or set them to 0.</p></div>
+            <div class="expand-all"><button type="button" class="link-btn" onclick="setAllCards(true)">Expand all</button><button type="button" class="link-btn" onclick="setAllCards(false)">Collapse all</button></div>
+            <label for="spendFrequency">How often do you want to be paid?</label>
+            <select id="spendFrequency" onchange="updateSpendFrequencyLabel()">
+                <option value="monthly">Monthly</option>
+                <option value="weekly">Weekly</option>
+                <option value="yearly">Yearly</option>
+            </select>
+            <label id="spendAmountLabel" for="spendAmount">Everyday spending you want each month, after tax ($)</label>
+            <input type="number" id="spendAmount" value="4000" step="100">
+            <span class="note-text" id="spendFrequencyNote">Multiplied by 12 automatically for annual net spending targets. Withdrawing weekly instead of monthly also slightly changes how much growth your accounts earn during the year — see the note on Step 3.</span>
+            <span class="note-text">Everyday spending is the money you need for normal day-to-day life, after tax: housing, food, transport, insurance and the like. It leaves out special, year-specific costs (a trip, a wedding, a new roof, helping family). Set those up separately under Life events in the Menu, so they are planned for in the year they happen.</span>
+            <div id="expLinkRow" class="exp-linkrow"><button type="button" class="link-btn" onclick="openExpenses()">Optional: calculate this from a list of your expenses →</button></div>
+            <div id="expSpRow" class="exp-linkrow" hidden><button type="button" class="link-btn" onclick="hhOpenSharedExp()">Household expenses: see and change who pays what →</button></div>
+            <div id="expLockBox" class="exp-lock" hidden>
+                <strong>Calculated from your expense list</strong>
+                <span id="expLockText" class="exp-lock-t"></span>
+                <span class="exp-lock-t">Edit the list to change it, or stop using the list to type a number yourself.</span>
+                <div class="exp-lock-b"><button type="button" class="link-btn" onclick="openExpenses()">Edit expense list</button><button type="button" class="link-btn" onclick="expStop()">Stop using the list</button></div>
+            </div>
+
+            <div class="asset-row">
+                <h4>📈 Inflation — keep your purchasing power</h4>
+                <span class="note-text">Enter your spending above in <strong>today's dollars</strong>. Each year it is raised by inflation so you can keep buying the same things. Tax brackets and credits, CPP and OAS are indexed too. No agency publishes a reliable 50-year forecast; the best official ones are the CPP/CPP actuaries' 75-year assumption and the Bank of Canada target, both 2.0%.</span>
+                <label for="inflationMode">Rising prices (inflation)</label>
+                <select id="inflationMode" onchange="toggleInflationFields()">
+                    <option value="boc">Bank of Canada target / actuaries' long-run rate (2.0% a year)</option>
+                    <option value="path">Actuaries' CPI path (2.1% next year, then 2.0%)</option>
+                    <option value="custom">My own rate</option>
+                    <option value="none">None — today's dollars, no inflation</option>
+                </select>
+                <div id="inflationCustomBox" style="display:none;">
+                    <label for="inflationPct">My inflation rate (% a year)</label>
+                    <input type="number" id="inflationPct" value="2.5" step="0.1" min="0" max="15">
+                </div>
+                <label for="returnBasis">The returns I enter are</label>
+                <select id="returnBasis">
+                    <option value="nominal">Before inflation (nominal) — e.g. a 4.5% return</option>
+                    <option value="real">After inflation (real)</option>
+                </select>
+                <label for="showRealDollars">Show results in</label>
+                <select id="showRealDollars">
+                    <option value="future">Future dollars (what you'll actually see)</option>
+                    <option value="today">Today's dollars</option>
+                </select>
+                <label for="dbIndexPct">How much of inflation the spouse pension keeps up with (%)</label>
+                <input type="number" id="dbIndexPct" value="50" min="0" max="100" step="5">
+                <span class="note-text">Many workplace pensions are only partly indexed to inflation — check your statement for the indexation rule.</span>
+            </div>
+
+            <div class="asset-row">
+                <h4>RRSP (taxed as income)</h4>
+                <div class="row">
+                    <div>
+                        <label>Balance today</label>
+                        <input type="number" id="currentRrsp" value="250000" step="5000">
+                    </div>
+                    <div>
+                        <label>Added each year until you retire</label>
+                        <input type="number" id="contribRrsp" value="5000" step="500">
+                    </div>
+                </div>
+                <span class="note-text">Once withdrawals begin, a CRA-prescribed minimum RRIF withdrawal % (by age) is now enforced automatically — you can't leave it fully untouched even in low-need years.</span>
+            </div>
+
+            <div class="asset-row">
+                <h4>TFSA (tax-free)</h4>
+                <div class="row">
+                    <div>
+                        <label>Balance today</label>
+                        <input type="number" id="currentTfsa" value="70000" step="5000">
+                    </div>
+                    <div>
+                        <label>Added each year until you retire</label>
+                        <input type="number" id="contribTfsa" value="7000" step="500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="asset-row">
+                <h4>Locked-in account (LIRA / LIF)</h4>
+                <span class="note-text">A LIRA/LIF holds pension money you moved out of an employer plan. Ontario-regulated plans (FSRA, under the Ontario Pension Benefits Act) and federally regulated plans (banks, telecom, airlines, railways, interprovincial transport) follow different maximum-withdrawal rules. Enter ordinary LIRA money here; a defined-contribution pension from a federally regulated employer has its own boxes below.</span>
+                <label for="liraJurisdiction">Who regulates your LIRA?</label>
+                <select id="liraJurisdiction" onchange="toggleRlifBlock()">
+                    <option value="ontario">Ontario (most employers)</option>
+                    <option value="federal">Federal (banks, telecom, airlines, rail…)</option>
+                </select>
+                <div class="row">
+                    <div>
+                        <label>Balance today</label>
+                        <input type="number" id="liraBalance" value="0" step="5000">
+                    </div>
+                    <div>
+                        <label>Added each year until you retire</label>
+                        <input type="number" id="contribLira" value="0" step="500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="asset-row">
+                <h4>Your employer pension</h4>
+                <label for="pensionType">What kind of pension do you have through work?</label>
+                <select id="pensionType" onchange="syncPensionType()">
+                    <option value="none">None</option>
+                    <option value="db">Set payout for life (DB)</option>
+                    <option value="dc">Savings pot that grows (DC)</option>
+                    <option value="both">Both</option>
+                </select>
+                <span class="note-text">A DB pension promises a yearly amount for life, based on your salary and years of service (OMERS, HOOPP, OTPP and most public-sector plans). A DC pension is an account: what you retire with depends on contributions and investment returns. The right boxes appear below.</span>
+            </div>
+
+            <div class="asset-row" id="dcCard">
+                <h4 id="dcHeading">Federal-employer pension (DC)</h4>
+                <div id="dcFields">
+                <div class="row">
+                    <div>
+                        <label>Federal-employer pension savings today (if any)</label>
+                        <input type="number" id="fedDcBalance" value="0" step="5000" oninput="toggleRlifBlock()">
+                    </div>
+                    <div>
+                        <label>Added to that pension each year (you + employer)</label>
+                        <input type="number" id="contribFedDc" value="0" step="500">
+                    </div>
+                </div>
+                <span class="note-text">Leave at 0 if you don't have one. It is kept apart from your LIRA and treated as its own <strong>federal</strong> locked-in pool (OSFI maximum withdrawal, and it is the money eligible for the RLIF unlock below), while the LIRA above follows the jurisdiction you chose.</span>
+                </div>
+                <label for="lifMaxPct">Yearly withdrawal cap (%, optional)</label>
+                <input type="number" id="lifMaxPct" value="" step="0.1" min="0" max="100" placeholder="Leave blank if unsure">
+                <span class="note-text">Every LIF has a legal yearly maximum. Leave this blank and the tool uses the formula for your plan type; enter your own % only to override it. the CRA minimum withdrawal % is always enforced regardless. If you enter a % here it is used for either type. Left blank, Ontario LIFs use the Ontario 6% table (about 6.5% at 55, 7.3% at 65, 8.0% at 70) and federal LIFs use the OSFI formula.</span>
+
+                <div id="rlifUnlockBlock" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:600; margin-bottom:6px;">
+                        <input type="checkbox" id="rlifUnlockEnabled" style="width:auto; margin:0;" onchange="toggleRlifFields()">
+                        Unlock half of my locked-in money (one-time option)
+                    </label>
+                    <span class="note-text">Ontario LIRA holders may move up to 50% of the money going into a LIF (within 60 days of opening it) into an RRSP or RRIF, and federally regulated holders get a similar one-time 50% transfer through a Restricted LIF. That portion is permanently freed from the LIF maximum withdrawal limit (it still follows the standard CRA RRIF minimum once you start drawing on it, same as the rest of your RRSP). The transfer itself is not taxable when it happens and does not use up any personal RRSP contribution room.</span>
+                    <div id="rlifUnlockFields" style="display:none;">
+                        <div class="row">
+                            <div>
+                                <label for="rlifUnlockAge">Age to unlock</label>
+                                <input type="number" id="rlifUnlockAge" value="65" min="55" max="80">
+                                <span class="note-text">The one-time 50% unlock happens when you open the LIF, which this planner allows from age 55. Ages below 55 are raised to 55.</span>
+                            </div>
+                            <div>
+                                <label for="rlifUnlockPct">Share to unlock (max 50%)</label>
+                                <input type="number" id="rlifUnlockPct" value="50" min="0" max="50" step="1">
+                            </div>
+                        </div>
+                        <span class="note-text">Must be at or after your retirement age above (this tool only simulates year-by-year from retirement onward — if you enter an age before that, the transfer is applied at your first retirement year instead). One trade-off worth knowing: LIF/RLIF income always qualifies for the $2,000 pension income tax credit regardless of age, but once unlocked into a regular RRIF it only qualifies once you turn 65 — the schedule below reflects this.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="asset-row" style="display:none">
+                <h4>FTQ fund (taxed as income)</h4>
+                <div class="row">
+                    <div>
+                        <label>Balance today</label>
+                        <input type="number" id="ftqBalance" value="0" step="5000">
+                    </div>
+                    <div>
+                        <label>Added each year until you retire</label>
+                        <input type="number" id="contribFtq" value="0" step="500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="asset-row">
+                <h4>Non-registered savings</h4>
+                <div class="row">
+                    <div>
+                        <label>Balance today</label>
+                        <input type="number" id="currentNonReg" value="40000" step="5000">
+                    </div>
+                    <div>
+                        <label>Added each year until you retire</label>
+                        <input type="number" id="contribNonReg" value="0" step="500">
+                    </div>
+                </div>
+                <label for="nonRegCapitalGainsPct" style="margin-top:8px;">How much of this account is profit (%)</label>
+                <input type="number" id="nonRegCapitalGainsPct" value="40" min="0" max="100" step="5">
+                <label for="nonRegYieldPct" style="margin-top:8px;">Interest and dividends it pays each year (%)</label>
+                <input type="number" id="nonRegYieldPct" value="2" min="0" max="10" step="0.25">
+                <span class="note-text">Taxed every year at your ordinary rates, whether or not you withdraw. 2% is a typical balanced portfolio; use 0 only if the money is in growth-only holdings. This is a simplification (dividends actually get tax credits).</span>
+                <details class="more"><summary>Smart withdrawal choices (optional)</summary><div class="more-body">
+                <label for="taxFundingOrder" style="margin-top:8px;">If you need extra cash, take it first from</label>
+                <select id="taxFundingOrder">
+                    <option value="nonreg">Non-registered savings (TFSA keeps growing)</option>
+                    <option value="tfsa">TFSA (non-registered keeps growing)</option>
+                </select>
+                <label for="tfsaMaxMode" style="margin-top:8px;">Top up my TFSA every year using</label>
+                <select id="tfsaMaxMode">
+                    <option value="off">Don't — only add leftover cash</option>
+                    <option value="nonreg">Non-registered savings (may trigger tax on profit)</option>
+                    <option value="registered">Extra RRSP / LIF withdrawals (taxed)</option>
+                    <option value="both">Non-registered first, then RRSP / LIF</option>
+                </select>
+                <label for="tfsaSkipLossYears" style="margin-top:8px;">Skip the TFSA top-up in down years</label>
+                <select id="tfsaSkipLossYears">
+                    <option value="on">Yes — only contribute in years with a gain (unused room carries forward)</option>
+                    <option value="off">No — contribute every year</option>
+                </select>
+                <label for="tfsaClawbackGuard" style="margin-top:8px;">Avoid an OAS pay-back when topping up the TFSA</label>
+                <select id="tfsaClawbackGuard">
+                    <option value="on">Yes (recommended) — extra room carries to the next year</option>
+                    <option value="off">No — fill as much as the room allows</option>
+                </select>
+                <label for="tfsaRoomNow" style="margin-top:8px;">Unused TFSA room when you retire ($, 0 if your TFSA is full)</label>
+                <input type="number" id="tfsaRoomNow" value="0" min="0" step="500">
+                <span class="note-text">Assumes your TFSA is already full when you retire, so the only room is each new year's allowance: estimated as $7,000 today, rising with inflation, rounded to $500 (doubled for a couple). Contributions happen only after your spending is fully covered, and the tax each source triggers is included.</span>
+                <span id="tfsaLimitHint" class="note-text" style="display:block; font-weight:600; color:#0f766e;"></span>
+                <label for="cgMethod" style="margin-top:8px;">How to track profit in non-registered savings</label>
+                <select id="cgMethod">
+                    <option value="tracked">Track it as the account grows (recommended)</option>
+                    <option value="fixed">Always use the % above</option>
+                </select>
+                <label for="extraRegAmt" style="margin-top:8px;">Take out extra each year to lower tax at death ($, optional)</label>
+                <input type="number" id="extraRegAmt" value="0" min="0" step="1000">
+                <div class="row">
+                    <div><label for="extraRegStartAge">From age (blank = retirement)</label><input type="number" id="extraRegStartAge" min="0" max="110"></div>
+                    <div><label for="extraRegEndAge">To age (blank = end of plan)</label><input type="number" id="extraRegEndAge" min="0" max="110"></div>
+                </div>
+                <span class="note-text">Withdrawn beyond what you need to spend (RRSP first, then LIF within its maximum), taxed now at lower rates instead of about 51% at death. It replaces non-registered withdrawals, so that account stays invested. Use "Compare extra withdrawals" on the results page to find a good level.</span>
+                </div></details>
+            </div>
