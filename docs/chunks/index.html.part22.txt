@@ -1,4 +1,50 @@
-[index.html lines 7024-7331; generated piece, edit index.html itself]
+[index.html lines 7033-7326; generated piece, edit index.html itself]
+    function expUpdateTotal() {
+        const sm = expShareMode(), cp = hhIsCouple(), u = expDraft.freq, w = freqWord(u), all = expTotal(expDraft.items, u), mine = expSpend(expDraft.items, u);
+        let showAll = sm && Math.abs(all - mine) > 0.004;
+        const sr = document.getElementById('expSplitRow');
+        if (cp) {
+            const auto = HH.shareAuto || 50; let m = 0; expDraft.items.forEach(i => { const pc = hhPctClamp(i.pct); m += Math.max(0, parseFloat(i.amount) || 0) * expMult(expFreqOf(i, u)) * (pc === null ? auto : pc) / 100; });
+            m = Math.round(m / expMult(u) * 100) / 100;
+            sr.hidden = false; document.getElementById('expSplitMe').textContent = hhLabel('me') + ': ' + expMoney(m); document.getElementById('expSplitSp').textContent = hhLabel('sp') + ': ' + expMoney(Math.round((all - m) * 100) / 100);
+        } else if (sr) sr.hidden = true;
+        document.getElementById('expAllRow').hidden = !showAll;
+        document.getElementById('expAllLbl').textContent = 'Household total per ' + w;
+        document.getElementById('expAll').textContent = expMoney(all);
+        document.getElementById('expTotLbl').textContent = (showAll ? 'Your share per ' : cp ? 'Household total per ' : 'Total per ') + w;
+        document.getElementById('expTotal').textContent = expMoney(mine);
+        document.getElementById('expErr').hidden = true;
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    function expCommit() {
+        const items = expClean(expDraft.items, expDraft.freq);
+        if (!items.length) { document.getElementById('expErr').hidden = false; return; }
+        EXP = { on: true, freq: expDraft.freq, items: items };
+        expDraft = null; closeExp(); expSync();
+        const amt = document.getElementById('spendAmount');
+        amt.dispatchEvent(new Event('input', { bubbles: true })); amt.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
+        try { saveProfileProgress(); showSaveBadge('Saved for this scenario'); } catch (e) { /* ignore */ }
+    }
+
+    // ---- Optional other income in retirement (work, rental, business): one yearly amount or a year-by-year list ----
+    // Saved with the plan as otherIncOn / otherIncAmt / otherIncBasis / otherIncListOn / otherIncList ({age: amount}).
+    // runSimulation adds it to taxable income every year (row field otherInc); it is NOT pension income.
+    var OI = { on: false, list: {} }, oiDraft = null;
+    (function () {
+        const st = document.createElement('style');
+        st.textContent = '#otherIncAmt:disabled{opacity:.55;background:#eef1f5;color:#64748b;cursor:not-allowed}'
+            + '.oi-linkrow{margin:-0.3rem 0 0.9rem}.oi-lock{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:12px;padding:0.7rem 0.8rem;margin:-0.3rem 0 0.9rem;font-size:0.82rem;line-height:1.45;color:#334155}.oi-lock[hidden]{display:none}.oi-lock strong{display:block;color:#0f172a}.oi-lock-t{display:block}.oi-lock-b{display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.3rem}'
+            + '#oiSheet{position:fixed;inset:0;z-index:9998;display:none}#oiSheet.open{display:block}#oiSheet .bd{position:absolute;inset:0;background:rgba(15,23,42,.5)}'
+            + '#oiSheet .sh{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}'
+            + '#oiSheet h3{margin:0 0 8px}#oiSheet .oi-note{display:block;font-size:13px;line-height:1.45;color:#475569;margin:0 0 8px}'
+            + '#oiSheet .oi-row{display:flex;gap:8px;align-items:center;margin:0 0 6px}#oiSheet .oi-a{flex:0 0 66px;font-weight:700}#oiSheet .oi-y{flex:0 0 52px;color:#64748b}#oiSheet .oi-row input{margin:0;min-width:0;flex:1 1 auto;width:auto}'
+            + '#oiSheet .oi-head{font-size:12px;color:#64748b;font-weight:700}#oiSheet .oi-head span:last-child{flex:1 1 auto}'
+            + '#oiSheet .oi-tot{display:flex;justify-content:space-between;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:#eff6ff;font-weight:700;color:#1e3a8a}'
+            + '#oiSheet .oi-err{color:#b91c1c;font-size:13px;margin:6px 0}#oiSheet .oi-err[hidden]{display:none}#oiSheet .oi-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}'
+            + '#oiSheet .oi-save{display:flex;gap:8px;margin-top:12px}#oiSheet .oi-save button{flex:1}';
+        document.head.appendChild(st);
+    })();
     function oiRange() {   // first and last year of the list, from the ages in Steps 1 and 3
         const cur = parseInt(document.getElementById('currentAge').value, 10);
         const ret = document.getElementById('alreadyRetired').checked ? cur : parseInt(document.getElementById('targetAge').value, 10);
@@ -247,63 +293,3 @@
         { key: 'spouseContribTfsa', type: 'num', money: true, min: 0, max: 1e7, label: 'Spouse TFSA yearly contribution', help: 'couple only' }
     ];
     let pendingAiImport = null;
-
-    function buildAiPrompt() {
-        const fieldLines = AI_FIELDS.map(f => {
-            let t = f.type === 'enum' ? 'one of ' + f.values.map(v => '"' + v + '"').join(' / ')
-                : f.type === 'bool' ? 'true or false'
-                : 'number ' + f.min + ' to ' + f.max + (f.int ? ' (whole number)' : '');
-            return '- ' + f.key + ' — ' + f.help + ' [' + t + ']';
-        }).join('\n');
-        return [
-            'You are helping me fill in a free Ontario retirement-planning calculator. Interview me, then give me one block of JSON that I will paste into the calculator.',
-            '',
-            'How to interview me:',
-            '- Ask short, plain-language questions, one or two at a time. Skip anything that clearly does not apply to me.',
-            '- Rough numbers are fine. If I am unsure what something means (RRSP, TFSA, LIRA, CPP, OAS, DB pension…), explain it in one sentence and help me find the number (for example my My Service Canada Account statement for CPP, or my pension plan statement).',
-            '- If I attach statements, screenshots or photos (RRSP, TFSA, LIRA/LIF, or non-registered account statements, my employer pension statement, my Service Canada CPP and OAS statements), read the figures from them yourself instead of asking me to type them. If you cannot open an attachment, say so and ask me to type the figures.',
-            '- Before the JSON, show a short list of what you read (document, figure, which field it fills, the statement date) and ask me to confirm or correct it. Flag anything blurry, cropped, out of date or ambiguous and ask me instead of guessing.',
-            '- Keep account types apart: RRSP/RRIF is not a LIRA/LIF (locked-in); a TFSA is separate; a fixed monthly pension for life (defined benefit) is not an account balance (defined contribution). Use today\'s market value from the latest statement, not the amount contributed. Note whether a locked-in account follows Ontario (FSRA) or federal rules if the statement shows it.',
-            '- Ignore and never repeat my name, address, SIN or account numbers, even if they appear on a statement.',
-            '- Do not ask for my name, address, SIN, account numbers or anything else that identifies me.',
-            '- All amounts are in Canadian dollars. Spending is AFTER tax and in today\'s dollars. Balances are today\'s market values.',
-            '- Never invent a figure. If I do not know something, leave that field out of the JSON.',
-            '',
-            'When I say I am done (or you have enough), reply with ONE JSON object in a code block, exactly in this shape, followed by one sentence telling me to paste it into the calculator:',
-            '{"format":"' + AI_FORMAT + '","version":1,"profile":{ ...only the fields I gave you... },"notes":"one short sentence listing anything you assumed"}',
-            '',
-            'Allowed fields in "profile" (use these exact names; leave out any you do not have an answer for):',
-            fieldLines,
-            '',
-            'Start by asking whether I am planning for myself alone or for a couple, my age, and the age I hope to retire.'
-        ].join('\n');
-    }
-
-    function fallbackCopy(text, done) {
-        const det = document.getElementById('aiPromptDetails');
-        const ta = document.getElementById('aiPromptText');
-        ta.value = text;
-        if (det) det.open = true;
-        ta.focus(); ta.select();
-        try { ta.setSelectionRange(0, text.length); } catch (e) { /* ignore */ }
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-        if (ok) done(); else showSaveBadge('Press and hold the text, choose Select All, then Copy');
-    }
-    function copyAiPrompt() {
-        const text = buildAiPrompt();
-        const done = () => showSaveBadge('✓ Prompt copied — paste it into your AI chat');
-        document.getElementById('aiPromptText').value = text;
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
-        } else {
-            fallbackCopy(text, done);
-        }
-    }
-
-    function aiFmt(f, v) {
-        if (v === null || v === undefined || v === '' || (typeof v === 'number' && isNaN(v))) return '—';
-        if (f.type === 'bool') return v ? ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? 'Oui' : 'Yes') : ((window.QCRP_I18N && QCRP_I18N.lang === 'fr') ? 'Non' : 'No');
-        if (f.type === 'enum') return String(v);
-        return f.money ? '$' + Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100) + (/Pct$/.test(f.key) ? '%' : '');
-    }

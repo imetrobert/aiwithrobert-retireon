@@ -1,4 +1,62 @@
-[index.html lines 7671-7925; generated piece, edit index.html itself]
+[index.html lines 7668-7980; generated piece, edit index.html itself]
+  function sync(){
+    var m=document.getElementById('optimizerMode'); if(!m) return;
+    var auto=m.value==='auto';
+    ['cppStartAge','oasStartAge'].forEach(function(id){
+      var i=document.getElementById(id); if(!i) return;
+      i.disabled=auto;
+      var l=document.querySelector('label[for="'+id+'"]'); if(l) l.classList.toggle('age-off',auto);
+    });
+    if(typeof refreshCollapsibleSummaries==='function'){try{refreshCollapsibleSummaries();}catch(e){}}
+  }
+  window.syncStartAgeFields=sync;
+  var m=document.getElementById('optimizerMode');
+  if(m) m.addEventListener('change',sync);
+  sync();
+})();
+// ============================================================
+// COMPARE AND STRESS-TEST TOOLS (v1.4)
+// Start ages, withdrawal strategies, weak early markets, estate by age, two saved scenarios,
+// one-page summary, text size, life-event presets. They only CALL runSimulation with changed
+// copies of the plan; nothing here changes a calculation. Recipe 16 in docs/common-edits.md.
+// ============================================================
+(function () {
+    'use strict';
+    const PEN = 'CPP';                      // the pension name shown in tables ('CPP' in the Ontario planner)
+    const $ = id => document.getElementById(id);
+    const money = n => (n < 0 ? '−' : '') + '$' + Math.round(Math.abs(n)).toLocaleString();
+    const flatOf = p => (p.returnModel === 'montecarlo' ? Object.assign({}, p, { returnModel: 'flat', returnPost: p.mcAvgReturn }) : p);
+
+    function ctx(box) {
+        if (!lastExportProfile || !lastAuditMeta) { box.innerHTML = '<p class="note-text">Calculate a plan first.</p>'; return null; }
+        return { p: flatOf(lastExportProfile), rules: getTaxRules(), q: (lastAuditMeta.chosenQppAge ?? lastAuditMeta.chosenCppAge), o: lastAuditMeta.chosenOasAge };
+    }
+    function sim(c, over, q, o) {
+        return runSimulation(Object.assign({}, c.p, over || {}), q === undefined ? c.q : q, o === undefined ? c.o : o, c.rules);
+    }
+    // Same test the results page uses to say "money runs out at age X".
+    function shortAge(r, p) {
+        const need = getAnnualNetNeed(p);
+        const s = r.scheduleRows.find(x => x.age <= p.lifeExpectancy && x.actualNetTakeHome < ((x.targetSpend ?? need) + (x.eventTotalThisYear || 0)) * 0.98);
+        return s ? s.age : null;
+    }
+    function metrics(r, p) {
+        const t = r.taxAtDeath;
+        return { tax: r.totalTaxesPaidToday, left: t.portfolioAtEndToday, death: t.taxAtDeathToday, estate: t.afterTaxEstateToday, short: shortAge(r, p) };
+    }
+    const lastsTxt = m => (m.short === null ? 'Yes' : 'Short at ' + m.short);
+    function bestIdx(ms) {
+        let b = -1;
+        ms.forEach((m, i) => { if (m.short === null && (b < 0 || m.estate > ms[b].estate)) b = i; });
+        return b;
+    }
+    function table(head, rows, best) {
+        let h = '<div style="overflow-x:auto;"><table class="ptbl"><tr>' + head.map((x, i) => '<th' + (i ? '' : ' style="text-align:left"') + '>' + x + '</th>').join('') + '</tr>';
+        rows.forEach((r, i) => {
+            h += '<tr' + (best === i ? ' class="best"' : '') + '>' + r.map((x, j) => '<td' + (j ? '' : ' style="text-align:left"') + '>' + x + '</td>').join('') + '</tr>';
+        });
+        return h + '</table></div>';
+    }
     function finish(box, html) {
         box.innerHTML = html;
         if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
