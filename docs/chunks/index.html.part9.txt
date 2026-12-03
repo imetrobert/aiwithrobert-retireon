@@ -1,4 +1,171 @@
-[index.html lines 2834-3249; generated piece, edit index.html itself]
+[index.html lines 2683-3084; generated piece, edit index.html itself]
+    function oneTapRulesRender() {
+        const box = document.getElementById('oneTapRules');
+        if (!box) return;
+        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0, st = oneTapRulesState();
+        let msg;
+        if (!st.saved) msg = fr ? 'Vous utilisez déjà les règles officielles intégrées au planificateur (datées du <span style="white-space:nowrap">' + st.def + '</span>). Rien à faire.'
+                                : 'You already use the official rules built into the planner (dated <span style="white-space:nowrap">' + st.def + '</span>). Nothing to do.';
+        else if (st.active) msg = fr ? 'De nouvelles règles officielles sont intégrées (datées du <span style="white-space:nowrap">' + st.def + '</span>). Vos règles sur cet appareil datent du <span style="white-space:nowrap">' + st.cur + '</span>. Touchez le bouton pour passer aux nouvelles.'
+                                     : 'Newer official rules are built in (dated <span style="white-space:nowrap">' + st.def + '</span>). The rules on this device are dated <span style="white-space:nowrap">' + st.cur + '</span>. Tap the button to switch to the new ones.';
+        else if (st.newer) msg = fr ? 'Des règles plus récentes sont intégrées (datées du <span style="white-space:nowrap">' + st.def + '</span>). Le bouton s’active du 12 décembre au 31 mars; vous pouvez aussi utiliser « Rétablir les valeurs par défaut » plus bas.'
+                                    : 'Newer rules are built in (dated <span style="white-space:nowrap">' + st.def + '</span>). The button is active from December 12 to March 31; you can also use the reset to defaults further down.';
+        else msg = fr ? 'Vos règles sur cet appareil (datées du <span style="white-space:nowrap">' + st.cur + '</span>) sont aussi récentes que celles intégrées (<span style="white-space:nowrap">' + st.def + '</span>). Les règles de la nouvelle année sont ajoutées après leur publication par les gouvernements (vérification le 12 décembre et le 12 janvier).'
+                      : 'The rules on this device (dated <span style="white-space:nowrap">' + st.cur + '</span>) are as new as the built-in ones (<span style="white-space:nowrap">' + st.def + '</span>). The new year\'s rules are added after the governments publish them (checked December 12 and January 12).';
+        box.innerHTML = '<h4>' + (fr ? 'Mettre à jour en une touche' : 'Update in one tap') + '</h4>' +
+            '<p class="note-text" id="oneTapMsg" style="margin:0 0 10px">' + msg + '</p>' +
+            '<button type="button" class="save-btn" id="oneTapBtn" onclick="oneTapRulesApply()"' + (st.active ? '' : ' disabled style="opacity:.5;cursor:default"') + '>' +
+            (fr ? 'Utiliser les règles officielles les plus récentes' : 'Use the newest official rules') + '</button>' +
+            '<p class="note-text" style="margin:10px 0 0;font-size:12px">' + (fr ? 'Ou, en tout temps, utilisez le copier-coller avec une IA ci-dessous.' : 'Or, at any time, use the copy and paste with an AI below.') + '</p>';
+    }
+    function oneTapRulesApply() {
+        if (!oneTapRulesState().active) return;
+        resetTaxRulesToDefault();
+        oneTapRulesRender();
+    }
+    function rulesStaleCheck() {
+        oneTapRulesRender();
+        const old = document.getElementById('rulesStaleBanner');
+        if (old) old.remove();
+        const now = new Date(), y = now.getFullYear(), ry = rulesTaxYear(getTaxRules());
+        if (!ry || ry >= y || (now.getMonth() === 0 && now.getDate() < 15)) return;
+        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+        const b = document.createElement('div');
+        b.id = 'rulesStaleBanner';
+        b.setAttribute('role', 'status');
+        b.style.cssText = 'margin:12px 0;padding:12px 14px;border-left:8px solid #B54708;background:#FFFAEB;color:#7A2E0E;border-radius:8px;font-weight:600;line-height:1.45';
+        b.appendChild(document.createTextNode(fr
+            ? 'Les règles fiscales utilisées datent de ' + ry + '. Les montants de ' + y + ' sont publiés : mettez-les à jour pour des résultats exacts (environ 2 minutes). '
+            : 'The tax rules in use are from ' + ry + '. The ' + y + ' figures are out: update them for accurate results (about 2 minutes). '));
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'save-btn'; btn.style.marginTop = '8px';
+        btn.textContent = fr ? 'Mettre à jour les règles' : 'Update the tax rules';
+        btn.onclick = showTaxRulesPanel;
+        b.appendChild(btn);
+        const main = document.querySelector('main.container');
+        if (main) main.insertBefore(b, main.firstChild);
+    }
+    document.addEventListener('DOMContentLoaded', () => setTimeout(rulesStaleCheck, 0));
+    new MutationObserver(() => { if (document.getElementById('rulesStaleBanner')) rulesStaleCheck(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });  // redraw in the new language
+
+    // Validates the shape of a pasted rules object before accepting it, so a
+    // malformed or incomplete paste can't silently corrupt the tax engine.
+    function validateTaxRulesShape(r) {
+        const errors = [];
+        const numFields = ['fedBpaFull', 'fedBpaReduced', 'fedBpaPhaseStart', 'fedBpaPhaseEnd', 'fedCreditRate',
+            'fedAgeAmountMax', 'fedAgeAmountThreshold', 'fedAgeAmountReductionRate', 'fedPensionAmountMax',
+            'onBpa', 'onCreditRate', 'oasClawbackThreshold', 'oasClawbackRate'];
+        numFields.forEach(f => { if (typeof r[f] !== 'number' || isNaN(r[f])) errors.push('missing/invalid "' + f + '"'); });
+        if (!Array.isArray(r.fedBrackets) || r.fedBrackets.length !== 5) errors.push('"fedBrackets" must be an array of 5 {upTo, rate} entries');
+        else r.fedBrackets.forEach((b, i) => { if (typeof b.rate !== 'number' || (i < 4 && typeof b.upTo !== 'number')) errors.push('fedBrackets[' + i + '] malformed'); });
+        if (!Array.isArray(r.onBrackets) || r.onBrackets.length !== 5) errors.push('"onBrackets" must be an array of 5 {upTo, rate} entries');
+        else r.onBrackets.forEach((b, i) => { if (typeof b.rate !== 'number' || (i < 4 && typeof b.upTo !== 'number')) errors.push('onBrackets[' + i + '] malformed'); });
+        // Newer fields are optional (older prompts won't return them) but must be valid when present.
+        ['onAgeAmount', 'onPensionIncomeAmount', 'onSeniorReductionThreshold', 'onSeniorReductionRate', 'onSurtaxThreshold1', 'onSurtaxRate1', 'onSurtaxThreshold2', 'onSurtaxRate2', 'onTaxReductionBasic', 'rrifMinRate95Plus', 'fedLifReferenceRate'].forEach(f => {
+            if (r[f] !== undefined && (typeof r[f] !== 'number' || isNaN(r[f]))) errors.push('invalid "' + f + '"');
+        });
+        ['withholdingTier1Max', 'withholdingTier2Max', 'withholdingFedRate1', 'withholdingFedRate2', 'withholdingFedRate3', 'withholdingProvRate'].forEach(f => {
+            if (r[f] !== undefined && (typeof r[f] !== 'number' || isNaN(r[f]))) errors.push('invalid "' + f + '"');
+        });
+        ['withholdingFedRate1', 'withholdingFedRate2', 'withholdingFedRate3', 'withholdingProvRate'].forEach(f => {
+            if (typeof r[f] === 'number' && (r[f] < 0 || r[f] > 0.5)) errors.push('"' + f + '" must be a decimal like 0.15');
+        });
+        if (typeof r.withholdingTier1Max === 'number' && typeof r.withholdingTier2Max === 'number' && r.withholdingTier1Max >= r.withholdingTier2Max) errors.push('"withholdingTier1Max" must be smaller than "withholdingTier2Max"');
+        if (r.inflationLongRunRate !== undefined && (typeof r.inflationLongRunRate !== 'number' || isNaN(r.inflationLongRunRate) || r.inflationLongRunRate < 0 || r.inflationLongRunRate > 0.2)) errors.push('"inflationLongRunRate" must be a decimal like 0.02');
+        if (r.inflationNearTermPath !== undefined && (!Array.isArray(r.inflationNearTermPath) || r.inflationNearTermPath.some(x => typeof x !== 'number' || isNaN(x) || x < 0 || x > 0.2))) errors.push('"inflationNearTermPath" must be a list of decimals like [0.021]');
+        if (r.rrifMinRates !== undefined) {
+            if (typeof r.rrifMinRates !== 'object' || r.rrifMinRates === null) errors.push('"rrifMinRates" must be an object keyed by age 71-94');
+            else for (let a = 71; a <= 94; a++) {
+                const v = r.rrifMinRates[String(a)];
+                if (typeof v !== 'number' || isNaN(v) || v <= 0 || v > 1) errors.push('rrifMinRates["' + a + '"] must be a decimal between 0 and 1');
+            }
+        }
+        if (typeof r.rrifMinRate95Plus === 'number' && (r.rrifMinRate95Plus <= 0 || r.rrifMinRate95Plus > 1)) errors.push('"rrifMinRate95Plus" must be a decimal between 0 and 1');
+        if (typeof r.fedLifReferenceRate === 'number' && (r.fedLifReferenceRate <= 0 || r.fedLifReferenceRate > 0.2)) errors.push('"fedLifReferenceRate" must be a decimal like 0.0349');
+        return errors;
+    }
+
+    function importTaxRulesFromJson() {
+        const statusEl = document.getElementById('importStatusMsg');
+        const raw = document.getElementById('importRulesJson').value.trim();
+        if (!raw) {
+            statusEl.innerHTML = '<span style="color:#dc2626;">Paste the JSON block first.</span>';
+            return;
+        }
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            statusEl.innerHTML = '<span style="color:#dc2626;">That doesn\'t look like valid JSON (' + e.message + '). Make sure you copied the whole block, including the { and } at the start and end.</span>';
+            return;
+        }
+        const errors = validateTaxRulesShape(parsed);
+        if (errors.length > 0) {
+            statusEl.innerHTML = '<span style="color:#dc2626;">This JSON is missing or has invalid fields, so nothing was imported: ' + errors.join('; ') + '.</span>';
+            return;
+        }
+        if (!parsed.verifiedDate) parsed.verifiedDate = new Date().toISOString().slice(0, 10) + ' (imported, no date given)';
+        if (typeof parsed.onExtraCreditsAnnual !== 'number') parsed.onExtraCreditsAnnual = 0;
+        parsed = Object.assign(getDefaultTaxRules(), parsed); // any field the paste omitted keeps its verified default
+        saveTaxRules(parsed);
+        populateTaxRulesForm();
+        updateMainRulesDateLabel();
+        statusEl.innerHTML = '<span style="color:#166534;">✓ Imported. Rates now dated ' + parsed.verifiedDate + '.</span>';
+        document.getElementById('importRulesJson').value = '';
+        showSaveBadge('Tax rules updated!');
+    }
+
+    function copyTaxRulesAsJson() {
+        const json = JSON.stringify(getTaxRules(), null, 2);
+        const box = document.getElementById('exportRulesJson');
+        box.value = json;
+        const statusEl = document.getElementById('copyStatusMsg');
+        box.focus();
+        box.select();
+        box.setSelectionRange(0, json.length);
+        let copied = false;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(json);
+                copied = true;
+            }
+        } catch (e) { /* fall through to manual-select fallback below */ }
+        if (!copied) {
+            try { copied = document.execCommand('copy'); } catch (e) { /* iOS Safari may block this outside a direct tap in some versions */ }
+        }
+        statusEl.innerText = copied ? '✓ Copied to clipboard' : 'Selected — tap and hold the box → Copy';
+    }
+
+    // ============================================================
+    // TAX CALCULATION ENGINE
+    // Correct method: compute progressive tax on FULL taxable income,
+    // then subtract non-refundable credits (BPA, age amount, pension
+    // amount) — NOT subtract BPA from income before applying brackets.
+    // ============================================================
+    // Brackets are stored with upTo:Infinity for the top (no-ceiling) tier —
+    // but JSON.stringify silently turns Infinity into null, and every save
+    // path (manual edit, paste-import) round-trips rules through JSON via
+    // localStorage. Without this normalization, the top bracket's cap would
+    // silently become 0 after any save, making all income in the top
+    // bracket compute as $0 tax. Treat null/undefined/non-finite as "no
+    // ceiling" wherever a bracket cap is read.
+    function bracketTax(taxableIncome, brackets) {
+        let tax = 0, lastCap = 0;
+        for (const b of brackets) {
+            const cap = (b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? Infinity : b.upTo;
+            if (taxableIncome > lastCap) {
+                tax += (Math.min(taxableIncome, cap) - lastCap) * b.rate;
+                lastCap = cap;
+            } else break;
+        }
+        return tax;
+    }
+
+    function fedBpaCredit(taxableIncome, r) {
+        let bpa;
+        if (taxableIncome <= r.fedBpaPhaseStart) bpa = r.fedBpaFull;
+        else if (taxableIncome >= r.fedBpaPhaseEnd) bpa = r.fedBpaReduced;
+        else {
             const frac = (taxableIncome - r.fedBpaPhaseStart) / (r.fedBpaPhaseEnd - r.fedBpaPhaseStart);
             bpa = r.fedBpaFull - frac * (r.fedBpaFull - r.fedBpaReduced);
         }
@@ -190,6 +357,7 @@
         updateSpendFrequencyLabel();
         expLoad(p);
         balLoad(p);
+        leanLoad(p);
         oiLoad(p);
         hsLoad(p);
 
@@ -233,185 +401,3 @@
         document.getElementById('extraRegAmt').value = p.extraRegAmt ?? 0;
         document.getElementById('extraRegStartAge').value = p.extraRegStartAge || '';
         document.getElementById('extraRegEndAge').value = p.extraRegEndAge || '';
-
-        document.getElementById('cppMonthlyAmt').value = p.cppMonthlyAmt ?? 1150;
-        document.getElementById('oasMonthlyAmt').value = p.oasMonthlyAmt ?? 762.50;
-        document.getElementById('optimizerMode').value = p.optimizerMode ?? 'auto'; if (window.syncStartAgeFields) window.syncStartAgeFields();
-        document.getElementById('cppStartAge').value = p.cppStartAge ?? 65;
-        document.getElementById('oasStartAge').value = p.oasStartAge ?? 65;
-
-        document.getElementById('spouseCppMonthlyAmt').value = p.spouseCppMonthlyAmt ?? 1150;
-        document.getElementById('spouseOasMonthlyAmt').value = p.spouseOasMonthlyAmt ?? 762.50;
-        document.getElementById('spouseCppStartAge').value = p.spouseCppStartAge ?? 65;
-        document.getElementById('spouseOasStartAge').value = p.spouseOasStartAge ?? 65;
-        document.getElementById('spouseDbSalary').value = p.spouseDbSalary ?? 0;
-        document.getElementById('spouseRetirementAge').value = p.spouseRetirementAge ?? 65;
-        document.getElementById('spouseDbStartYear').value = p.spouseDbStartYear ?? 2010;
-        document.getElementById('spouseTfsa').value = p.spouseTfsa ?? 0;
-        document.getElementById('spouseContribTfsa').value = p.spouseContribTfsa ?? 0;
-
-        document.getElementById('returnPre').value = p.returnPre ?? 6.0;
-        document.getElementById('returnModel').value = p.returnModel ?? 'flat';
-        document.getElementById('returnPost').value = p.returnPost ?? 4.5;
-        document.getElementById('mcAvgReturn').value = p.mcAvgReturn ?? 4.5;
-        document.getElementById('mcVolatility').value = p.mcVolatility ?? 10.0;
-        portfolioStats = validatePortfolioStats(p.portfolioStats);
-        updateMcVolAvailability();
-        document.getElementById('mcVolBasis').value = p.mcVolBasis || 'recent';
-        document.getElementById('mcVolSource').value = p.mcVolSource || 'manual';
-        document.getElementById('mcRepeatable').checked = !!p.mcRepeatable;
-        applyMcVolSource();
-        document.getElementById('customSeqType').value = p.customSeqType ?? 'bear_early';
-        document.getElementById('customFallbackReturn').value = p.customFallbackReturn ?? 4.5;
-
-        document.getElementById('lifeExpectancy').value = p.lifeExpectancy ?? 90;
-        toggleSpouseMode();
-        toggleReturnSubConfigs();
-        toggleRlifBlock();
-        toggleRlifFields();
-        populateEvents(p.events || []);
-        populateRecurringEvents(p.recurringEvents || []);
-    }
-
-    // Life events: up to 10 fixed slots. populateEvents fills them from a
-    // saved profile; collectEvents reads them back for getProfileData().
-    function populateEvents(events) {
-        for (let n = 1; n <= 10; n++) {
-            const e = events[n - 1] || {};
-            document.getElementById('event' + n + 'Name').value = e.name || '';
-            document.getElementById('event' + n + 'Amount').value = e.amount || 0;
-            document.getElementById('event' + n + 'Age').value = e.age || '';
-            document.getElementById('event' + n + 'Month').value = e.month || 1;
-            hhSetPct('event' + n + 'Pct', e.pct);
-        }
-    }
-
-    function collectEvents() {
-        const events = [];
-        for (let n = 1; n <= 10; n++) {
-            events.push({
-                name: document.getElementById('event' + n + 'Name').value.trim(),
-                amount: parseFloat(document.getElementById('event' + n + 'Amount').value) || 0,
-                age: parseFloat(document.getElementById('event' + n + 'Age').value) || 0,
-                month: parseFloat(document.getElementById('event' + n + 'Month').value) || 1,
-                pct: hhPctVal('event' + n + 'Pct')
-            });
-        }
-        return events;
-    }
-
-    function clearEvent(n) {
-        document.getElementById('event' + n + 'Name').value = '';
-        document.getElementById('event' + n + 'Amount').value = 0;
-        document.getElementById('event' + n + 'Age').value = '';
-        document.getElementById('event' + n + 'Month').value = 1;
-        hhSetPct('event' + n + 'Pct', null);
-    }
-
-    // Recurring events: same idea as one-time events, but active for every
-    // year from startAge through endAge (inclusive) instead of a single age.
-    function populateRecurringEvents(recurringEvents) {
-        for (let n = 1; n <= 10; n++) {
-            const e = recurringEvents[n - 1] || {};
-            document.getElementById('recur' + n + 'Name').value = e.name || '';
-            document.getElementById('recur' + n + 'Amount').value = e.amount || 0;
-            document.getElementById('recur' + n + 'StartAge').value = e.startAge || '';
-            document.getElementById('recur' + n + 'EndAge').value = e.endAge || '';
-            document.getElementById('recur' + n + 'Month').value = e.month || 1;
-            hhSetPct('recur' + n + 'Pct', e.pct);
-        }
-    }
-
-    function collectRecurringEvents() {
-        const events = [];
-        for (let n = 1; n <= 10; n++) {
-            const startAge = parseFloat(document.getElementById('recur' + n + 'StartAge').value) || 0;
-            let endAge = parseFloat(document.getElementById('recur' + n + 'EndAge').value) || 0;
-            // A mistakenly lower end age becomes a single-year event at
-            // startAge rather than silently matching no year at all.
-            if (endAge < startAge) endAge = startAge;
-            events.push({
-                name: document.getElementById('recur' + n + 'Name').value.trim(),
-                amount: parseFloat(document.getElementById('recur' + n + 'Amount').value) || 0,
-                startAge, endAge,
-                month: parseFloat(document.getElementById('recur' + n + 'Month').value) || 1,
-                pct: hhPctVal('recur' + n + 'Pct')
-            });
-        }
-        return events;
-    }
-
-    function clearRecurringEvent(n) {
-        document.getElementById('recur' + n + 'Name').value = '';
-        document.getElementById('recur' + n + 'Amount').value = 0;
-        document.getElementById('recur' + n + 'StartAge').value = '';
-        document.getElementById('recur' + n + 'EndAge').value = '';
-        document.getElementById('recur' + n + 'Month').value = 1;
-        hhSetPct('recur' + n + 'Pct', null);
-    }
-
-    function toggleSpouseMode() {   // the old joint-entry blocks stay hidden: a spouse now fills in their own full form (household mode)
-        document.getElementById('spouseBlock').style.display = 'none';
-        document.getElementById('spouseAssetBlock').style.display = 'none';
-        if (typeof hhOnMode === 'function') hhOnMode();
-    }
-
-    function toggleReturnSubConfigs() {
-        const model = document.getElementById('returnModel').value;
-        document.getElementById('flatConfigBox').style.display = model === 'flat' ? 'block' : 'none';
-        document.getElementById('mcConfigBox').style.display = model === 'montecarlo' ? 'block' : 'none';
-        document.getElementById('mcImportHint').style.display = model === 'montecarlo' ? 'block' : 'none';
-        document.getElementById('customConfigBox').style.display = model === 'custom' ? 'block' : 'none';
-    }
-
-    function updateSpendFrequencyLabel() {
-        const freq = document.getElementById('spendFrequency').value;
-        document.getElementById('spendAmountLabel').innerText = 'Everyday spending you want each ' + freqWord(freq) + ', after tax ($)';
-        document.getElementById('spendFrequencyNote').innerText = 'Today\'s dollars. We turn it into a yearly amount.';
-    }
-
-    function pensionOn(kind) {
-        const t = (document.getElementById('pensionType') || {}).value || 'both';
-        return t === 'both' || t === kind;
-    }
-    function syncPensionType() {
-        const dc = pensionOn('dc'), db = pensionOn('db');
-        document.getElementById('dbCard').style.display = db ? '' : 'none';
-        document.getElementById('dcFields').style.display = dc ? '' : 'none';
-        (function (h) { return h.querySelector('.ch-title') || h; })(document.getElementById('dcHeading')).textContent = dc ? 'Federal-employer pension (DC)' : 'Federal locked-in limits';
-        toggleRlifBlock();
-        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
-    }
-
-    function toggleRlifBlock() {
-        // Both Ontario-regulated and federal locked-in money can use the one-time 50% unlock, so the block always shows.
-        document.getElementById('rlifUnlockBlock').style.display = 'block';
-    }
-
-    function toggleRlifFields() {
-        const enabled = document.getElementById('rlifUnlockEnabled').checked;
-        document.getElementById('rlifUnlockFields').style.display = enabled ? 'block' : 'none';
-    }
-
-    function updateProgress() {
-        const progress = ((currentStep - 1) / totalSteps) * 100;
-        document.getElementById('progressFill').style.width = `${progress}%`;
-    }
-
-    // Life events screen: Save keeps the changes, Cancel puts back what was there when the screen was opened.
-    let evReturn = 1, evSnap = null;
-    function evFields() { return document.querySelectorAll('.question-step[data-step="7"] input, .question-step[data-step="7"] select'); }
-    function evOpen() {
-        const a = document.querySelector('.question-step.active'), from = a ? a.getAttribute('data-step') : '1';
-        if (from === '7') return;
-        evReturn = parseInt(from, 10) || 1; if (evReturn === 7) evReturn = 1;
-        evSnap = {}; evFields().forEach(el => { if (el.id) evSnap[el.id] = el.value; });
-    }
-    function evSave() {
-        try { saveProfileProgress(); showSaveBadge('Saved for this scenario'); } catch (e) { /* ignore */ }
-        evSnap = null; showStep(evReturn);
-    }
-    function evCancel() {
-        if (evSnap) evFields().forEach(el => { if (el.id && el.id in evSnap && el.value !== evSnap[el.id]) { el.value = evSnap[el.id]; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } });
-        evSnap = null; showStep(evReturn);
-    }

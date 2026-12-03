@@ -1,4 +1,70 @@
-[index.html lines 1244-1551; generated piece, edit index.html itself]
+[index.html lines 1194-1475; generated piece, edit index.html itself]
+
+            <label for="lifeExpectancy" style="margin-top:12px;">Plan until age</label>
+            <input type="number" id="lifeExpectancy" value="90" min="70" max="110">
+
+            <div class="btn-group step-nav">
+                <button type="button" class="secondary" onclick="prevStep()">← Back</button>
+                <button type="button" onclick="mcRerunN = 0; mcSeedShift = 0; calculateRetirementPlan()">Show my plan</button>
+            </div>
+        </div>
+
+        <div class="question-step" data-step="4">
+            <div class="results-head">
+                <div class="step-head" style="margin:0;"><div class="eyebrow">Results</div><h2>Your retirement plan</h2></div>
+                <button type="button" class="save-btn" style="min-height:42px;padding:0 1rem;" onclick="showStep(3)">Test different returns</button>
+            </div>
+            <div class="balBox" id="balBoxResults"></div>
+            <div id="leanResultBox"></div>
+            <div id="mcRunBanner"></div>
+
+            <div id="hhTabs" class="seg" role="group" aria-label="Household view" hidden><button type="button" class="seg-btn active" data-v="house" onclick="hhShowView('house')">Household</button><button type="button" class="seg-btn" data-v="me" id="hhTabsMe" onclick="hhShowView('me')">You</button><button type="button" class="seg-btn" data-v="sp" id="hhTabsSp" onclick="hhShowView('sp')">Your spouse</button></div>
+            <span class="note-text" id="hhViewNote" hidden></span>
+            <div id="hhPanel" hidden></div>
+            <div id="heroSummary"></div>
+            <details class="tipbox resultnote"><summary>ⓘ More about this result</summary><div><div id="deficitReportBanner"></div>
+            <div id="mcReportBanner"></div></div></details>
+
+            <details class="fold"><summary>What if? Test your plan</summary><div class="fold-body">
+                            <div class="whatif-row">
+                <button type="button" onclick="compareExtraWithdrawals()">📊 Compare extra withdrawals</button>
+                <button type="button" onclick="findMaxSpending()">🎯 Find max sustainable spending</button>
+                <select id="maxSpendTarget">
+                    <option value="75">75% success</option>
+                    <option value="85" selected>85% success</option>
+                    <option value="90">90% success</option>
+                </select>
+            </div>
+            
+            <div id="estateCompareBox" style="margin: 8px 0;"></div>
+            <div id="maxSpendBox" style="margin: 8px 0;"></div>
+            <textarea id="auditExportBox" readonly style="display:none; width:100%; height:120px; font-size:11px; font-family:monospace; margin-bottom:8px;"></textarea>
+                <span class="note-text" id="auditExportStatus">Audit Export bundles ALL your inputs, the tax &amp; benefit rules in force, the model's built-in assumptions and the full-precision year-by-year results in one block, so every number can be re-checked from its inputs. It contains your balances and event names — share it only with whoever is auditing.</span>
+            </div></details>
+
+            <details class="fold"><summary>Compare and stress-test</summary><div class="fold-body">
+                <span class="note-text">Each button re-runs your plan with one thing changed and shows the results side by side. Nothing in your plan is changed.</span>
+                <div class="whatif-row"><button type="button" onclick="ptStartAges()">When to start CPP and OAS</button></div>
+                <div id="ptBoxStart"></div>
+                <div class="whatif-row"><button type="button" onclick="ptStrategies()">Compare withdrawal strategies</button></div>
+                <div id="ptBoxStrat"></div>
+                <div class="whatif-row"><button type="button" onclick="ptStress()">Test weak markets early on</button></div>
+                <div id="ptBoxStress"></div>
+                <div class="whatif-row"><button type="button" onclick="ptEstate()">Estate view</button></div>
+                <div id="ptBoxEstate"></div>
+            </div></details>
+
+            <h3 class="section-title">What to do each year</h3>
+            <div class="seg" role="group" aria-label="Schedule view">
+                <button type="button" class="seg-btn active" id="segCards" onclick="setScheduleView('cards')">Year plan</button>
+                <button type="button" class="seg-btn" id="segTable" onclick="setScheduleView('table')">Detailed table</button>
+            </div>
+            <div id="yearCards" class="year-cards"></div>
+            <div id="tableView" class="table-view" hidden>
+                <span class="note-text">Tap a withdrawal to see what it is for (Income, Event, Tax or Transfer), or use <strong>Expand all purposes</strong>. This table shows one representative path (flat/custom models) or the first Monte Carlo trial (for illustration only — see the success-rate summary above for the real range of outcomes under that model). Amounts in <strong>(parentheses)</strong> are money leaving an account — withdrawals, tax, and clawback; year-end account balances are shown plain.</span>
+                <span class="note-text">🔶 <strong>Withholding</strong> is separate from Est. Tax: it's what your financial institution deducts immediately and remits to the CRA the moment you make a lump-sum withdrawal above that account's minimum (or any FTQ withdrawal). It's a prepayment already credited against Est. Tax — it doesn't add to what you owe for the year — but it does mean less cash lands in your account right when you withdraw, which matters if you need that cash immediately. Before age 71 withholding applies to the full gross registered withdrawal; from 71 on, the mandatory RRIF/LIF minimum is exempt. Years with no flag had no withholding.</span>
+                <div class="results-box table-scroll" id="scheduleOutput"></div>
+            </div>
 
             <details class="fold"><summary>Technical details and assumptions</summary><div class="fold-body">
                 <div id="optimizerReportBanner"></div>
@@ -215,95 +281,3 @@
                 </div>
                 <span class="note-text">The age amount is reduced by this rate on income above the threshold. Each credit is multiplied by the Ontario credit rate above. In a couple, each spouse is tested on their own half of the household income.</span>
             </div>
-
-            <div class="tax-rules-box">
-                <h4>Ontario Surtax and Tax Reduction</h4>
-                <span class="note-text">The surtax is added to Ontario tax: 20% of the Ontario tax above the first threshold, plus another 36% of the amount above the second. The low-income tax reduction cuts Ontario tax by (2 x the basic amount minus the tax), never below zero.</span>
-                <div class="row">
-                    <div><label>Surtax threshold 1 ($ of Ontario tax):</label><input type="number" id="ruleOnSurtaxT1" step="1"></div>
-                    <div><label>Surtax rate 1:</label><input type="number" id="ruleOnSurtaxR1" step="0.001"></div>
-                </div>
-                <div class="row">
-                    <div><label>Surtax threshold 2 ($ of Ontario tax):</label><input type="number" id="ruleOnSurtaxT2" step="1"></div>
-                    <div><label>Surtax rate 2 (in addition to rate 1):</label><input type="number" id="ruleOnSurtaxR2" step="0.001"></div>
-                </div>
-                <div class="row">
-                    <div><label>Tax reduction basic amount ($):</label><input type="number" id="ruleOnReduction" step="1"></div>
-                </div>
-                <span class="note-text">The Ontario Health Premium (up to $900 a year) is also added; its income bands are set in law and are built into the planner.</span>
-            </div>
-
-            <div class="tax-rules-box">
-                <h4>RRIF / LIF Minimum Withdrawal Rates (CRA)</h4>
-                <span class="note-text">% of your January 1 balance that must come out each year. Under age 71 the legislated formula 1 ÷ (90 − age) is used automatically (e.g. 2.86% at 55). From 71 these table values apply. The same minimums apply to RRIFs and LIFs, federal or Ontario.</span>
-                <div id="rrifMinGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0;"></div>
-                <label>Age 95 and over:</label>
-                <input type="number" id="ruleRrifMin95" step="0.0001">
-                <h4 style="margin-top:14px;">Federal LIF Maximum — OSFI Reference Rate</h4>
-                <input type="number" id="ruleFedLifRefRate" step="0.0001">
-                <span class="note-text">OSFI resets this each January (2026: 0.0349). It drives the maximum withdrawal for federally regulated LIFs when you leave the withdrawal cap blank. Check: age 65 should give 6.03% for 2026. Ontario-regulated LIFs use a fixed 6% table (age 65 = 7.26%) and do not depend on this rate.</span>
-            </div>
-
-            <div class="tax-rules-box">
-                <h4>Lump-Sum Withholding on Registered Withdrawals (Ontario / rest of Canada)</h4>
-                <span class="note-text">What your institution deducts at the moment of a withdrawal above the RRIF/LIF minimum. Outside Quebec the rate is the federal rate for the tier (10%, 20%, 30%), applied to the whole payment, per account; Ontario adds no provincial withholding. It's a prepayment of your tax, not extra tax.</span>
-                <div class="row">
-                    <div><label>Tier 1 up to ($):</label><input type="number" id="ruleWhTier1" step="1"></div>
-                    <div><label>Tier 2 up to ($):</label><input type="number" id="ruleWhTier2" step="1"></div>
-                </div>
-                <div class="row">
-                    <div><label>Federal rate, tier 1:</label><input type="number" id="ruleWhFed1" step="0.001"></div>
-                    <div><label>Federal rate, tier 2:</label><input type="number" id="ruleWhFed2" step="0.001"></div>
-                </div>
-                <div class="row">
-                    <div><label>Federal rate, above tier 2:</label><input type="number" id="ruleWhFed3" step="0.001"></div>
-                    <div><label>Provincial flat rate (none in Ontario):</label><input type="number" id="ruleWhProv" step="0.001"></div>
-                </div>
-            </div>
-
-            <div class="tax-rules-box">
-                <h4>Inflation Assumptions</h4>
-                <span class="note-text">Used when you pick an inflation option on the main form. Long-run rate = Bank of Canada target (also the CPP/CPP actuaries' ultimate assumption). Near-term path = the government actuaries' CPI projections for the next year(s), then the long-run rate.</span>
-                <label>Long-run inflation rate:</label>
-                <input type="number" id="ruleInflLong" step="0.001">
-                <label>Near-term path (decimals, next year first, comma-separated):</label>
-                <input type="text" id="ruleInflNear" placeholder="0.021">
-            </div>
-
-            <div class="btn-group">
-                <button type="button" class="secondary" onclick="showStep(1)">Back to Form</button>
-                <div>
-                    <button type="button" class="warn-btn" style="margin-right: 8px;" onclick="resetTaxRulesToDefault()">Reset to Verified Defaults</button>
-                    <button type="button" class="save-btn" onclick="saveTaxRulesFromForm()">Save as My Rules</button>
-                </div>
-            </div>
-        </div>
-        <div class="question-step" data-step="7">
-            <div class="step-head"><div class="eyebrow">Optional</div><h2>🎉 Life events</h2><p>One-time lump sums, and costs that repeat each year. Tap a card to fill it in.</p></div>
-            <div class="expand-all"><button type="button" class="link-btn" onclick="setAllCards(true)">Expand all</button><button type="button" class="link-btn" onclick="setAllCards(false)">Collapse all</button></div>
-            <div class="verify-banner" style="background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a;">
-                Optional. Use this for a one-time expense that isn't part of your regular ongoing spending — a wedding, a health crisis, a major home repair, helping a family member, etc. Enter up to 10 events: a name, the lump sum you'll need, and the age and month you'll need it.
-            </div>
-            <div class="verify-banner" style="background:#f0fdf4; border-color:#bbf7d0; color:#14532d;">
-                <strong>How the model funds each event:</strong> in the order that costs the least tax — TFSA first (tax-free, no income or OAS clawback impact), then non-registered savings (only the gain portion is taxed), and only then your registered accounts (RRSP/LIRA/FTQ) as a last resort, since those are fully taxable and could push you into a higher bracket or trigger OAS clawback that year. The results screen shows exactly how each event ended up being funded, and the schedule table flags which year(s) had one.
-            </div>
-            <div class="asset-row" id="presetBox">
-                <h4>Add a common event</h4>
-                <select id="presetSel">
-                    <option value="">Choose an event...</option>
-                    <optgroup label="One-time costs">
-                        <option value="car">Replace the car</option>
-                        <option value="reno">Home renovation or major repairs</option>
-                        <option value="move">Moving or downsizing costs</option>
-                        <option value="help">Help a child or grandchild</option>
-                    </optgroup>
-                    <optgroup label="Costs that repeat each year">
-                        <option value="care">Long-term care (home help or residence)</option>
-                        <option value="travel">Travel in the early retirement years</option>
-                        <option value="health">Health costs not covered by insurance</option>
-                    </optgroup>
-                </select>
-                <button type="button" class="secondary" style="margin-top:8px;" onclick="ptAddPreset()">Add to my list</button>
-                <span class="note-text" id="presetMsg">Fills the next empty row with an example amount and age that you can change.</span>
-            </div>
-            <span class="note-text">The month is used for your own planning reference — this tool simulates year-by-year, so it doesn't change the math within a year, only which age/year the lump sum lands in.</span>

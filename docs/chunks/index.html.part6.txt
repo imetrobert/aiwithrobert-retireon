@@ -1,4 +1,96 @@
-[index.html lines 1552-2092; generated piece, edit index.html itself]
+[index.html lines 1476-1878; generated piece, edit index.html itself]
+
+            <div class="tax-rules-box">
+                <h4>Ontario Surtax and Tax Reduction</h4>
+                <span class="note-text">The surtax is added to Ontario tax: 20% of the Ontario tax above the first threshold, plus another 36% of the amount above the second. The low-income tax reduction cuts Ontario tax by (2 x the basic amount minus the tax), never below zero.</span>
+                <div class="row">
+                    <div><label>Surtax threshold 1 ($ of Ontario tax):</label><input type="number" id="ruleOnSurtaxT1" step="1"></div>
+                    <div><label>Surtax rate 1:</label><input type="number" id="ruleOnSurtaxR1" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Surtax threshold 2 ($ of Ontario tax):</label><input type="number" id="ruleOnSurtaxT2" step="1"></div>
+                    <div><label>Surtax rate 2 (in addition to rate 1):</label><input type="number" id="ruleOnSurtaxR2" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Tax reduction basic amount ($):</label><input type="number" id="ruleOnReduction" step="1"></div>
+                </div>
+                <span class="note-text">The Ontario Health Premium (up to $900 a year) is also added; its income bands are set in law and are built into the planner.</span>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>RRIF / LIF Minimum Withdrawal Rates (CRA)</h4>
+                <span class="note-text">% of your January 1 balance that must come out each year. Under age 71 the legislated formula 1 ÷ (90 − age) is used automatically (e.g. 2.86% at 55). From 71 these table values apply. The same minimums apply to RRIFs and LIFs, federal or Ontario.</span>
+                <div id="rrifMinGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0;"></div>
+                <label>Age 95 and over:</label>
+                <input type="number" id="ruleRrifMin95" step="0.0001">
+                <h4 style="margin-top:14px;">Federal LIF Maximum — OSFI Reference Rate</h4>
+                <input type="number" id="ruleFedLifRefRate" step="0.0001">
+                <span class="note-text">OSFI resets this each January (2026: 0.0349). It drives the maximum withdrawal for federally regulated LIFs when you leave the withdrawal cap blank. Check: age 65 should give 6.03% for 2026. Ontario-regulated LIFs use a fixed 6% table (age 65 = 7.26%) and do not depend on this rate.</span>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Lump-Sum Withholding on Registered Withdrawals (Ontario / rest of Canada)</h4>
+                <span class="note-text">What your institution deducts at the moment of a withdrawal above the RRIF/LIF minimum. Outside Quebec the rate is the federal rate for the tier (10%, 20%, 30%), applied to the whole payment, per account; Ontario adds no provincial withholding. It's a prepayment of your tax, not extra tax.</span>
+                <div class="row">
+                    <div><label>Tier 1 up to ($):</label><input type="number" id="ruleWhTier1" step="1"></div>
+                    <div><label>Tier 2 up to ($):</label><input type="number" id="ruleWhTier2" step="1"></div>
+                </div>
+                <div class="row">
+                    <div><label>Federal rate, tier 1:</label><input type="number" id="ruleWhFed1" step="0.001"></div>
+                    <div><label>Federal rate, tier 2:</label><input type="number" id="ruleWhFed2" step="0.001"></div>
+                </div>
+                <div class="row">
+                    <div><label>Federal rate, above tier 2:</label><input type="number" id="ruleWhFed3" step="0.001"></div>
+                    <div><label>Provincial flat rate (none in Ontario):</label><input type="number" id="ruleWhProv" step="0.001"></div>
+                </div>
+            </div>
+
+            <div class="tax-rules-box">
+                <h4>Inflation Assumptions</h4>
+                <span class="note-text">Used when you pick an inflation option on the main form. Long-run rate = Bank of Canada target (also the CPP/CPP actuaries' ultimate assumption). Near-term path = the government actuaries' CPI projections for the next year(s), then the long-run rate.</span>
+                <label>Long-run inflation rate:</label>
+                <input type="number" id="ruleInflLong" step="0.001">
+                <label>Near-term path (decimals, next year first, comma-separated):</label>
+                <input type="text" id="ruleInflNear" placeholder="0.021">
+            </div>
+
+            <div class="btn-group">
+                <button type="button" class="secondary" onclick="showStep(1)">Back to Form</button>
+                <div>
+                    <button type="button" class="warn-btn" style="margin-right: 8px;" onclick="resetTaxRulesToDefault()">Reset to Verified Defaults</button>
+                    <button type="button" class="save-btn" onclick="saveTaxRulesFromForm()">Save as My Rules</button>
+                </div>
+            </div>
+        </div>
+        <div class="question-step" data-step="7">
+            <div class="step-head"><div class="eyebrow">Optional</div><h2>🎉 Life events</h2><p>One-time lump sums, and costs that repeat each year. Tap a card to fill it in.</p></div>
+            <div class="expand-all"><button type="button" class="link-btn" onclick="setAllCards(true)">Expand all</button><button type="button" class="link-btn" onclick="setAllCards(false)">Collapse all</button></div>
+            <div class="verify-banner" style="background:#eff6ff; border-color:#bfdbfe; color:#1e3a8a;">
+                Optional. Use this for a one-time expense that isn't part of your regular ongoing spending — a wedding, a health crisis, a major home repair, helping a family member, etc. Enter up to 10 events: a name, the lump sum you'll need, and the age and month you'll need it.
+            </div>
+            <div class="verify-banner" style="background:#f0fdf4; border-color:#bbf7d0; color:#14532d;">
+                <strong>How the model funds each event:</strong> in the order that costs the least tax — TFSA first (tax-free, no income or OAS clawback impact), then non-registered savings (only the gain portion is taxed), and only then your registered accounts (RRSP/LIRA/FTQ) as a last resort, since those are fully taxable and could push you into a higher bracket or trigger OAS clawback that year. The results screen shows exactly how each event ended up being funded, and the schedule table flags which year(s) had one.
+            </div>
+            <div class="asset-row" id="presetBox">
+                <h4>Add a common event</h4>
+                <select id="presetSel">
+                    <option value="">Choose an event...</option>
+                    <optgroup label="One-time costs">
+                        <option value="car">Replace the car</option>
+                        <option value="reno">Home renovation or major repairs</option>
+                        <option value="move">Moving or downsizing costs</option>
+                        <option value="help">Help a child or grandchild</option>
+                    </optgroup>
+                    <optgroup label="Costs that repeat each year">
+                        <option value="care">Long-term care (home help or residence)</option>
+                        <option value="travel">Travel in the early retirement years</option>
+                        <option value="health">Health costs not covered by insurance</option>
+                    </optgroup>
+                </select>
+                <button type="button" class="secondary" style="margin-top:8px;" onclick="ptAddPreset()">Add to my list</button>
+                <span class="note-text" id="presetMsg">Fills the next empty row with an example amount and age that you can change.</span>
+            </div>
+            <span class="note-text">The month is used for your own planning reference — this tool simulates year-by-year, so it doesn't change the math within a year, only which age/year the lump sum lands in.</span>
 
             <div class="asset-row" id="eventCard1">
                 <h4>Event 1</h4>
@@ -310,233 +402,3 @@
                 </select>
                 <button type="button" class="secondary" style="margin-top:8px;" onclick="clearEvent(10)">Clear This Event</button>
             </div>
-
-            <h3 class="section-title" style="margin-top:1.5rem;">🔁 Recurring events — repeat every year</h3>
-            <div class="verify-banner" style="background:#fefce8; border-color:#fde68a; color:#713f12;">
-                Complements the one-time events above — use this for a cost that repeats every year over a stretch of your retirement, like a seasonal condo, a recurring family commitment, or an ongoing care cost. Example: a Florida condo costing $6,000/year, every December, from age 65 through 85 — set Amount = 6,000, Month = December, Start Age = 65, End Age = 85. It's funded the exact same tax-efficient way each year it's active (TFSA → non-registered → registered, as described above) and combines with any one-time event happening in the same year.
-            </div>
-
-            <div class="asset-row" id="recurCard1" style="border-left: 3px solid #eab308;">
-                <h4>Recurring Event 1</h4>
-                <label for="recur1Name">Event Name:</label>
-                <input type="text" id="recur1Name" placeholder="e.g. Florida Condo Payment" maxlength="60">
-                <div class="row">
-                    <div>
-                        <label for="recur1Amount">Amount EACH Year (CAD):</label>
-                        <input type="number" id="recur1Amount" step="500" min="0" value="0">
-                    </div>
-                    <div>
-                        <label for="recur1Month">Month Needed Each Year:</label>
-                        <select id="recur1Month">
-                        <option value="1">January</option>
-                        <option value="2">February</option>
-                        <option value="3">March</option>
-                        <option value="4">April</option>
-                        <option value="5">May</option>
-                        <option value="6">June</option>
-                        <option value="7">July</option>
-                        <option value="8">August</option>
-                        <option value="9">September</option>
-                        <option value="10">October</option>
-                        <option value="11">November</option>
-                        <option value="12">December</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row">
-                    <div>
-                        <label for="recur1StartAge">Starting At Your Age:</label>
-                        <input type="number" id="recur1StartAge" min="18" max="110" placeholder="e.g. 65">
-                    </div>
-                    <div>
-                        <label for="recur1EndAge">Through Your Age (inclusive):</label>
-                        <input type="number" id="recur1EndAge" min="18" max="110" placeholder="e.g. 85">
-                    </div>
-                </div>
-                <button type="button" class="secondary" style="margin-top:8px;" onclick="clearRecurringEvent(1)">Clear This Recurring Event</button>
-            </div>
-            <div class="asset-row" id="recurCard2" style="border-left: 3px solid #eab308;">
-                <h4>Recurring Event 2</h4>
-                <label for="recur2Name">Event Name:</label>
-                <input type="text" id="recur2Name" placeholder="e.g. Florida Condo Payment" maxlength="60">
-                <div class="row">
-                    <div>
-                        <label for="recur2Amount">Amount EACH Year (CAD):</label>
-                        <input type="number" id="recur2Amount" step="500" min="0" value="0">
-                    </div>
-                    <div>
-                        <label for="recur2Month">Month Needed Each Year:</label>
-                        <select id="recur2Month">
-                        <option value="1">January</option>
-                        <option value="2">February</option>
-                        <option value="3">March</option>
-                        <option value="4">April</option>
-                        <option value="5">May</option>
-                        <option value="6">June</option>
-                        <option value="7">July</option>
-                        <option value="8">August</option>
-                        <option value="9">September</option>
-                        <option value="10">October</option>
-                        <option value="11">November</option>
-                        <option value="12">December</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row">
-                    <div>
-                        <label for="recur2StartAge">Starting At Your Age:</label>
-                        <input type="number" id="recur2StartAge" min="18" max="110" placeholder="e.g. 65">
-                    </div>
-                    <div>
-                        <label for="recur2EndAge">Through Your Age (inclusive):</label>
-                        <input type="number" id="recur2EndAge" min="18" max="110" placeholder="e.g. 85">
-                    </div>
-                </div>
-                <button type="button" class="secondary" style="margin-top:8px;" onclick="clearRecurringEvent(2)">Clear This Recurring Event</button>
-            </div>
-            <div class="asset-row" id="recurCard3" style="border-left: 3px solid #eab308;">
-                <h4>Recurring Event 3</h4>
-                <label for="recur3Name">Event Name:</label>
-                <input type="text" id="recur3Name" placeholder="e.g. Florida Condo Payment" maxlength="60">
-                <div class="row">
-                    <div>
-                        <label for="recur3Amount">Amount EACH Year (CAD):</label>
-                        <input type="number" id="recur3Amount" step="500" min="0" value="0">
-                    </div>
-                    <div>
-                        <label for="recur3Month">Month Needed Each Year:</label>
-                        <select id="recur3Month">
-                        <option value="1">January</option>
-                        <option value="2">February</option>
-                        <option value="3">March</option>
-                        <option value="4">April</option>
-                        <option value="5">May</option>
-                        <option value="6">June</option>
-                        <option value="7">July</option>
-                        <option value="8">August</option>
-                        <option value="9">September</option>
-                        <option value="10">October</option>
-                        <option value="11">November</option>
-                        <option value="12">December</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row">
-                    <div>
-                        <label for="recur3StartAge">Starting At Your Age:</label>
-                        <input type="number" id="recur3StartAge" min="18" max="110" placeholder="e.g. 65">
-                    </div>
-                    <div>
-                        <label for="recur3EndAge">Through Your Age (inclusive):</label>
-                        <input type="number" id="recur3EndAge" min="18" max="110" placeholder="e.g. 85">
-                    </div>
-                </div>
-                <button type="button" class="secondary" style="margin-top:8px;" onclick="clearRecurringEvent(3)">Clear This Recurring Event</button>
-            </div>
-            <div class="asset-row" id="recurCard4" style="border-left: 3px solid #eab308;">
-                <h4>Recurring Event 4</h4>
-                <label for="recur4Name">Event Name:</label>
-                <input type="text" id="recur4Name" placeholder="e.g. Florida Condo Payment" maxlength="60">
-                <div class="row">
-                    <div>
-                        <label for="recur4Amount">Amount EACH Year (CAD):</label>
-                        <input type="number" id="recur4Amount" step="500" min="0" value="0">
-                    </div>
-                    <div>
-                        <label for="recur4Month">Month Needed Each Year:</label>
-                        <select id="recur4Month">
-                        <option value="1">January</option>
-                        <option value="2">February</option>
-                        <option value="3">March</option>
-                        <option value="4">April</option>
-                        <option value="5">May</option>
-                        <option value="6">June</option>
-                        <option value="7">July</option>
-                        <option value="8">August</option>
-                        <option value="9">September</option>
-                        <option value="10">October</option>
-                        <option value="11">November</option>
-                        <option value="12">December</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row">
-                    <div>
-                        <label for="recur4StartAge">Starting At Your Age:</label>
-                        <input type="number" id="recur4StartAge" min="18" max="110" placeholder="e.g. 65">
-                    </div>
-                    <div>
-                        <label for="recur4EndAge">Through Your Age (inclusive):</label>
-                        <input type="number" id="recur4EndAge" min="18" max="110" placeholder="e.g. 85">
-                    </div>
-                </div>
-                <button type="button" class="secondary" style="margin-top:8px;" onclick="clearRecurringEvent(4)">Clear This Recurring Event</button>
-            </div>
-            <div class="asset-row" id="recurCard5" style="border-left: 3px solid #eab308;">
-                <h4>Recurring Event 5</h4>
-                <label for="recur5Name">Event Name:</label>
-                <input type="text" id="recur5Name" placeholder="e.g. Florida Condo Payment" maxlength="60">
-                <div class="row">
-                    <div>
-                        <label for="recur5Amount">Amount EACH Year (CAD):</label>
-                        <input type="number" id="recur5Amount" step="500" min="0" value="0">
-                    </div>
-                    <div>
-                        <label for="recur5Month">Month Needed Each Year:</label>
-                        <select id="recur5Month">
-                        <option value="1">January</option>
-                        <option value="2">February</option>
-                        <option value="3">March</option>
-                        <option value="4">April</option>
-                        <option value="5">May</option>
-                        <option value="6">June</option>
-                        <option value="7">July</option>
-                        <option value="8">August</option>
-                        <option value="9">September</option>
-                        <option value="10">October</option>
-                        <option value="11">November</option>
-                        <option value="12">December</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row">
-                    <div>
-                        <label for="recur5StartAge">Starting At Your Age:</label>
-                        <input type="number" id="recur5StartAge" min="18" max="110" placeholder="e.g. 65">
-                    </div>
-                    <div>
-                        <label for="recur5EndAge">Through Your Age (inclusive):</label>
-                        <input type="number" id="recur5EndAge" min="18" max="110" placeholder="e.g. 85">
-                    </div>
-                </div>
-                <button type="button" class="secondary" style="margin-top:8px;" onclick="clearRecurringEvent(5)">Clear This Recurring Event</button>
-            </div>
-            <div class="asset-row" id="recurCard6" style="border-left: 3px solid #eab308;">
-                <h4>Recurring Event 6</h4>
-                <label for="recur6Name">Event Name:</label>
-                <input type="text" id="recur6Name" placeholder="e.g. Florida Condo Payment" maxlength="60">
-                <div class="row">
-                    <div>
-                        <label for="recur6Amount">Amount EACH Year (CAD):</label>
-                        <input type="number" id="recur6Amount" step="500" min="0" value="0">
-                    </div>
-                    <div>
-                        <label for="recur6Month">Month Needed Each Year:</label>
-                        <select id="recur6Month">
-                        <option value="1">January</option>
-                        <option value="2">February</option>
-                        <option value="3">March</option>
-                        <option value="4">April</option>
-                        <option value="5">May</option>
-                        <option value="6">June</option>
-                        <option value="7">July</option>
-                        <option value="8">August</option>
-                        <option value="9">September</option>
-                        <option value="10">October</option>
-                        <option value="11">November</option>
-                        <option value="12">December</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="row">
-                    <div>

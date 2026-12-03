@@ -1,4 +1,227 @@
-[index.html lines 2503-2833; generated piece, edit index.html itself]
+[index.html lines 2296-2682; generated piece, edit index.html itself]
+
+    // ============================================================
+    // TAX & BENEFIT RULES — editable, versioned, stored separately
+    // from profile data so they persist across all saved profiles.
+    // ============================================================
+    function getDefaultTaxRules() {
+        return {
+            verifiedDate: "2026-11-18",
+            fedBpaFull: 16452,
+            fedBpaReduced: 14829,
+            fedBpaPhaseStart: 181440,
+            fedBpaPhaseEnd: 258482,
+            fedBrackets: [
+                { upTo: 58523, rate: 0.14 },
+                { upTo: 117045, rate: 0.205 },
+                { upTo: 181440, rate: 0.26 },
+                { upTo: 258482, rate: 0.29 },
+                { upTo: Infinity, rate: 0.33 }
+            ],
+            fedCreditRate: 0.14,
+            fedAgeAmountMax: 9208,
+            fedAgeAmountThreshold: 46432,
+            fedAgeAmountReductionRate: 0.15,
+            fedPensionAmountMax: 2000,
+            // Ontario (2026): five brackets, basic personal amount, credit rate (= lowest rate)
+            onBpa: 12989,
+            onBrackets: [
+                { upTo: 53891, rate: 0.0505 },
+                { upTo: 107785, rate: 0.0915 },
+                { upTo: 150000, rate: 0.1116 },
+                { upTo: 220000, rate: 0.1216 },
+                { upTo: Infinity, rate: 0.1316 }
+            ],
+            onCreditRate: 0.0505,
+            onExtraCreditsAnnual: 0,
+            oasClawbackThreshold: 95323,
+            oasClawbackRate: 0.15,
+            // Ontario age amount (65+, reduced above the net-income threshold) and pension income amount
+            onAgeAmount: 6342,
+            onPensionIncomeAmount: 1796,
+            onSeniorReductionThreshold: 47210,
+            onSeniorReductionRate: 0.15,
+            // Ontario surtax: 20% of Ontario tax above the first threshold, plus another 36% above the second
+            onSurtaxThreshold1: 5818,
+            onSurtaxRate1: 0.20,
+            onSurtaxThreshold2: 7446,
+            onSurtaxRate2: 0.36,
+            // Ontario tax reduction (low income): basic amount; tax is cut by (2 x amount - tax), never below 0
+            onTaxReductionBasic: 300,
+            // Guaranteed Income Supplement (canada.ca, ESDC table 5, October to December 2026; indexed quarterly).
+            // Maximum monthly amounts include the top-up; top-up cut-offs are the incomes where the top-up ends.
+            gisSingleMaxMonthly: 1138.90,
+            gisSingleTopupCutoff: 10496,
+            gisCoupleMaxMonthly: 685.56,
+            gisCoupleTopupCutoff: 8800,
+            // Ontario GAINS (ontario.ca/gains, benefit year July 2026 to June 2027): maximum per person per month.
+            gainsMaxMonthly: 92,
+            // CPP survivor (canada.ca, maximums for January 2026): survivor 65+ and the combined survivor + retirement cap.
+            govSurvivorMaxMonthly: 904.59,
+            govCombinedMaxMonthly: 1531.56,
+            // RRIF/LIF minimum withdrawal factors (CRA, % of Jan 1 balance).
+            // Under 71 the legislated formula 1 / (90 - age) is used instead.
+            rrifMinRates: {
+                "71": 0.0528, "72": 0.0540, "73": 0.0553, "74": 0.0567, "75": 0.0582, "76": 0.0598,
+                "77": 0.0617, "78": 0.0636, "79": 0.0658, "80": 0.0682, "81": 0.0708, "82": 0.0738,
+                "83": 0.0771, "84": 0.0808, "85": 0.0851, "86": 0.0899, "87": 0.0955, "88": 0.1021,
+                "89": 0.1099, "90": 0.1192, "91": 0.1306, "92": 0.1449, "93": 0.1634, "94": 0.1879
+            },
+            rrifMinRate95Plus: 0.20,
+            // OSFI reference rate (first 15 years) for the FEDERAL LIF maximum. Ontario LIFs use 6% (fixed in FSRA guidance).
+            fedLifReferenceRate: 0.0349,
+            // Lump-sum withholding on registered withdrawals (RRSP/RRIF/LIF above the
+            // minimum). Outside Quebec: federal tier rate only (10% / 20% / 30%), applied
+            // to the WHOLE payment per account. Ontario has no provincial withholding.
+            withholdingTier1Max: 5000,
+            withholdingTier2Max: 15000,
+            withholdingFedRate1: 0.10,
+            withholdingFedRate2: 0.20,
+            withholdingFedRate3: 0.30,
+            withholdingProvRate: 0,
+            // Inflation (Bank of Canada 2% target; CPP actuaries' ultimate rate) and the
+            // government actuaries' near-term CPI path (next year first, then the long-run rate)
+            inflationLongRunRate: 0.02,
+            inflationNearTermPath: [0.021]
+        };
+    }
+
+    function getTaxRules() {
+        const saved = localStorage.getItem('onrp_tax_rules_v1');
+        if (saved) {
+            try { return Object.assign(getDefaultTaxRules(), JSON.parse(saved)); } catch (e) { console.error(e); }
+        }
+        return getDefaultTaxRules();
+    }
+
+    function saveTaxRules(rules) {
+        localStorage.setItem('onrp_tax_rules_v1', JSON.stringify(rules));
+    }
+
+    // A fully self-contained prompt the person can hand to ANY AI (not just
+    // Claude) to get back JSON in exactly the shape this tool needs. Written
+    // so their only effort is copy → paste → copy the reply → paste back
+    // here — no editing of the prompt or the AI's output required.
+    function buildUpdatePrompt() {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        return `I need you to look up current Canadian tax figures and return them to me as a single JSON object, in the exact format specified below, for a personal retirement-planning tool.
+
+Context: I am an Ontario, Canada resident. Today's date is ${todayStr}. Use official government sources — canada.ca (federal figures, OAS, CPP), ontario.ca/taxes and CRA form ON428 (Ontario figures) — for the tax year that is currently in effect as of today. If you can browse the web, verify every figure against those official sources before answering. If you cannot browse, use the most recent figures you have, and note your confidence level in a short sentence AFTER the code block (not inside it).
+
+Look up and return these exact figures:
+- Federal Basic Personal Amount: the full amount, the reduced amount for high earners, and the two net-income thresholds where it phases down between the full and reduced amounts.
+- The 5 federal income tax bracket thresholds and rates (as decimals, e.g. 0.205 for 20.5%).
+- The federal non-refundable credit rate (the lowest federal bracket rate).
+- The federal Age Amount credit (for age 65+): the maximum amount, the net-income threshold where it starts being reduced, and the reduction rate applied above that threshold.
+- The federal Pension Income Amount credit maximum.
+- The Ontario Basic Personal Amount.
+- The 5 Ontario income tax bracket thresholds and rates (as decimals; the top bracket has no ceiling).
+- The Ontario non-refundable credit rate (the lowest Ontario bracket rate).
+- The Ontario age amount (65+), the Ontario pension income amount, the net-income threshold above which the Ontario age amount is reduced, and the reduction rate (0.15).
+- The two Ontario surtax thresholds (dollars of Ontario basic tax) and their rates (normally 0.20 and 0.36), and the Ontario tax reduction basic amount used in the low-income tax reduction.
+- The OAS pension recovery tax ("clawback") minimum net-income threshold and the recovery rate (normally 0.15, but confirm the threshold, which changes yearly).
+- The CRA prescribed minimum withdrawal percentages for a RRIF/LIF for each age from 71 to 94 (percentage of the January 1 balance, as decimals — e.g. 0.0528 for age 71), plus the single rate that applies at age 95 and over (0.20). These have been fixed in law since 2015, but confirm them against canada.ca. (Under 71 the formula 1 ÷ (90 − age) is used and does not need to be returned.)
+- Lump-sum withholding tax on RRSP/RRIF/LIF withdrawals above the minimum for residents outside Quebec, per CRA: the two dollar thresholds that separate the tiers (normally 5000 and 15000) and the withholding rate for each of the three tiers (normally 0.10, 0.20 and 0.30). Ontario has no provincial withholding, so the provincial rate is 0.
+- Canadian inflation assumptions: the Bank of Canada's inflation target / the long-run (ultimate) price-increase assumption in the most recent Canada Pension Plan actuarial report (normally 0.02), and the government actuaries' CPI projections for the next one to three years, as a list of decimals in order starting with NEXT year (for example [0.021]; leave the list empty if the near-term projections equal the long-run rate).
+- The interest rate OSFI uses for the first 15 years of its federal LIF/RLIF maximum-withdrawal formula for this year (published in OSFI's annual LIF maximum guidance; it was 0.0349 for 2026). As a check, OSFI's published maximum for a person aged 65 on December 31 of the prior year should be about 6.03% for 2026.
+
+Set "taxYear" to the tax year these figures are for (for example 2027).
+Also return the Guaranteed Income Supplement figures from canada.ca (Old Age Security payment amounts, most recent quarter): the maximum monthly GIS for a single person who receives OAS (gisSingleMaxMonthly) and its annual income cut-off for top-ups (gisSingleTopupCutoff), and the maximum monthly GIS for a person whose spouse also receives OAS (gisCoupleMaxMonthly) and its top-up cut-off (gisCoupleTopupCutoff). Also the Ontario GAINS maximum monthly payment per single senior for the current benefit year from ontario.ca/gains (gainsMaxMonthly).
+
+Return ONLY a single JSON object inside one fenced code block, formatted exactly like this, with no other text, comments, or explanation inside the code block:
+
+\`\`\`json
+{
+  "verifiedDate": "${todayStr}",
+  "taxYear": 2026,
+  "gisSingleMaxMonthly": 1138.90,
+  "gisSingleTopupCutoff": 10496,
+  "gisCoupleMaxMonthly": 685.56,
+  "gisCoupleTopupCutoff": 8800,
+  "gainsMaxMonthly": 92,
+  "fedBpaFull": 16452,
+  "fedBpaReduced": 14829,
+  "fedBpaPhaseStart": 181440,
+  "fedBpaPhaseEnd": 258482,
+  "fedBrackets": [
+    {"upTo": 58523, "rate": 0.14},
+    {"upTo": 117045, "rate": 0.205},
+    {"upTo": 181440, "rate": 0.26},
+    {"upTo": 258482, "rate": 0.29},
+    {"upTo": null, "rate": 0.33}
+  ],
+  "fedCreditRate": 0.14,
+  "fedAgeAmountMax": 9208,
+  "fedAgeAmountThreshold": 46432,
+  "fedAgeAmountReductionRate": 0.15,
+  "fedPensionAmountMax": 2000,
+  "onBpa": 12989,
+  "onBrackets": [
+    {"upTo": 53891, "rate": 0.0505},
+    {"upTo": 107785, "rate": 0.0915},
+    {"upTo": 150000, "rate": 0.1116},
+    {"upTo": 220000, "rate": 0.1216},
+    {"upTo": null, "rate": 0.1316}
+  ],
+  "onCreditRate": 0.0505,
+  "onExtraCreditsAnnual": 0,
+  "oasClawbackThreshold": 95323,
+  "oasClawbackRate": 0.15,
+  "onAgeAmount": 6342,
+  "onPensionIncomeAmount": 1796,
+  "onSeniorReductionThreshold": 47210,
+  "onSeniorReductionRate": 0.15,
+  "onSurtaxThreshold1": 5818,
+  "onSurtaxRate1": 0.20,
+  "onSurtaxThreshold2": 7446,
+  "onSurtaxRate2": 0.36,
+  "onTaxReductionBasic": 300,
+  "fedLifReferenceRate": 0.0349,
+  "withholdingTier1Max": 5000,
+  "withholdingTier2Max": 15000,
+  "withholdingFedRate1": 0.10,
+  "withholdingFedRate2": 0.20,
+  "withholdingFedRate3": 0.30,
+  "withholdingProvRate": 0,
+  "inflationLongRunRate": 0.02,
+  "inflationNearTermPath": [0.021],
+  "rrifMinRate95Plus": 0.20,
+  "rrifMinRates": {
+    "71": 0.0528, "72": 0.0540, "73": 0.0553, "74": 0.0567, "75": 0.0582, "76": 0.0598,
+    "77": 0.0617, "78": 0.0636, "79": 0.0658, "80": 0.0682, "81": 0.0708, "82": 0.0738,
+    "83": 0.0771, "84": 0.0808, "85": 0.0851, "86": 0.0899, "87": 0.0955, "88": 0.1021,
+    "89": 0.1099, "90": 0.1192, "91": 0.1306, "92": 0.1449, "93": 0.1634, "94": 0.1879
+  }
+}
+\`\`\`
+
+The numbers in that example are placeholders from a prior year — replace every one of them with the actual current figures you look up. Formatting rules you must follow exactly:
+1. Every number is a plain JSON number — no $ signs, no commas, no quotes around it, no percentage signs.
+2. Every rate is a decimal fraction (0.205, not 20.5 or "20.5%").
+3. The last entry in "fedBrackets" and the last entry in "onBrackets" must have "upTo" set to the literal JSON value null — do not write Infinity (invalid JSON) and do not omit the field.
+4. Keep "onExtraCreditsAnnual" at 0 exactly as shown — don't look anything up for it. "rrifMinRates" must contain every age from "71" through "94" as a string key with a decimal value.
+5. Output nothing before or after the single fenced code block except, if you couldn't verify something, one short sentence after it.`;
+    }
+
+    function copyUpdatePrompt() {
+        const text = document.getElementById('updatePromptText').value;
+        const statusEl = document.getElementById('copyPromptStatusMsg');
+        const box = document.getElementById('updatePromptText');
+        box.focus();
+        box.select();
+        box.setSelectionRange(0, text.length);
+        let copied = false;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text);
+                copied = true;
+            }
+        } catch (e) { /* fall through to manual-select fallback below */ }
+        if (!copied) {
+            try { copied = document.execCommand('copy'); } catch (e) { /* iOS Safari may block this outside a direct tap in some versions */ }
+        }
+        statusEl.innerText = copied ? '✓ Copied — now paste it into any AI chat' : 'Selected — tap and hold the box → Copy';
+    }
 
     function populateTaxRulesForm() {
         const r = getTaxRules();
@@ -163,170 +386,3 @@
         return { saved: saved, newer: newer, inWindow: rulesUpdateWindow(today || new Date()), def: def.verifiedDate, cur: cur.verifiedDate,
                  active: newer && rulesUpdateWindow(today || new Date()) };
     }
-    function oneTapRulesRender() {
-        const box = document.getElementById('oneTapRules');
-        if (!box) return;
-        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0, st = oneTapRulesState();
-        let msg;
-        if (!st.saved) msg = fr ? 'Vous utilisez déjà les règles officielles intégrées au planificateur (datées du <span style="white-space:nowrap">' + st.def + '</span>). Rien à faire.'
-                                : 'You already use the official rules built into the planner (dated <span style="white-space:nowrap">' + st.def + '</span>). Nothing to do.';
-        else if (st.active) msg = fr ? 'De nouvelles règles officielles sont intégrées (datées du <span style="white-space:nowrap">' + st.def + '</span>). Vos règles sur cet appareil datent du <span style="white-space:nowrap">' + st.cur + '</span>. Touchez le bouton pour passer aux nouvelles.'
-                                     : 'Newer official rules are built in (dated <span style="white-space:nowrap">' + st.def + '</span>). The rules on this device are dated <span style="white-space:nowrap">' + st.cur + '</span>. Tap the button to switch to the new ones.';
-        else if (st.newer) msg = fr ? 'Des règles plus récentes sont intégrées (datées du <span style="white-space:nowrap">' + st.def + '</span>). Le bouton s’active du 12 décembre au 31 mars; vous pouvez aussi utiliser « Rétablir les valeurs par défaut » plus bas.'
-                                    : 'Newer rules are built in (dated <span style="white-space:nowrap">' + st.def + '</span>). The button is active from December 12 to March 31; you can also use the reset to defaults further down.';
-        else msg = fr ? 'Vos règles sur cet appareil (datées du <span style="white-space:nowrap">' + st.cur + '</span>) sont aussi récentes que celles intégrées (<span style="white-space:nowrap">' + st.def + '</span>). Les règles de la nouvelle année sont ajoutées après leur publication par les gouvernements (vérification le 12 décembre et le 12 janvier).'
-                      : 'The rules on this device (dated <span style="white-space:nowrap">' + st.cur + '</span>) are as new as the built-in ones (<span style="white-space:nowrap">' + st.def + '</span>). The new year\'s rules are added after the governments publish them (checked December 12 and January 12).';
-        box.innerHTML = '<h4>' + (fr ? 'Mettre à jour en une touche' : 'Update in one tap') + '</h4>' +
-            '<p class="note-text" id="oneTapMsg" style="margin:0 0 10px">' + msg + '</p>' +
-            '<button type="button" class="save-btn" id="oneTapBtn" onclick="oneTapRulesApply()"' + (st.active ? '' : ' disabled style="opacity:.5;cursor:default"') + '>' +
-            (fr ? 'Utiliser les règles officielles les plus récentes' : 'Use the newest official rules') + '</button>' +
-            '<p class="note-text" style="margin:10px 0 0;font-size:12px">' + (fr ? 'Ou, en tout temps, utilisez le copier-coller avec une IA ci-dessous.' : 'Or, at any time, use the copy and paste with an AI below.') + '</p>';
-    }
-    function oneTapRulesApply() {
-        if (!oneTapRulesState().active) return;
-        resetTaxRulesToDefault();
-        oneTapRulesRender();
-    }
-    function rulesStaleCheck() {
-        oneTapRulesRender();
-        const old = document.getElementById('rulesStaleBanner');
-        if (old) old.remove();
-        const now = new Date(), y = now.getFullYear(), ry = rulesTaxYear(getTaxRules());
-        if (!ry || ry >= y || (now.getMonth() === 0 && now.getDate() < 15)) return;
-        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
-        const b = document.createElement('div');
-        b.id = 'rulesStaleBanner';
-        b.setAttribute('role', 'status');
-        b.style.cssText = 'margin:12px 0;padding:12px 14px;border-left:8px solid #B54708;background:#FFFAEB;color:#7A2E0E;border-radius:8px;font-weight:600;line-height:1.45';
-        b.appendChild(document.createTextNode(fr
-            ? 'Les règles fiscales utilisées datent de ' + ry + '. Les montants de ' + y + ' sont publiés : mettez-les à jour pour des résultats exacts (environ 2 minutes). '
-            : 'The tax rules in use are from ' + ry + '. The ' + y + ' figures are out: update them for accurate results (about 2 minutes). '));
-        const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'save-btn'; btn.style.marginTop = '8px';
-        btn.textContent = fr ? 'Mettre à jour les règles' : 'Update the tax rules';
-        btn.onclick = showTaxRulesPanel;
-        b.appendChild(btn);
-        const main = document.querySelector('main.container');
-        if (main) main.insertBefore(b, main.firstChild);
-    }
-    document.addEventListener('DOMContentLoaded', () => setTimeout(rulesStaleCheck, 0));
-    new MutationObserver(() => { if (document.getElementById('rulesStaleBanner')) rulesStaleCheck(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });  // redraw in the new language
-
-    // Validates the shape of a pasted rules object before accepting it, so a
-    // malformed or incomplete paste can't silently corrupt the tax engine.
-    function validateTaxRulesShape(r) {
-        const errors = [];
-        const numFields = ['fedBpaFull', 'fedBpaReduced', 'fedBpaPhaseStart', 'fedBpaPhaseEnd', 'fedCreditRate',
-            'fedAgeAmountMax', 'fedAgeAmountThreshold', 'fedAgeAmountReductionRate', 'fedPensionAmountMax',
-            'onBpa', 'onCreditRate', 'oasClawbackThreshold', 'oasClawbackRate'];
-        numFields.forEach(f => { if (typeof r[f] !== 'number' || isNaN(r[f])) errors.push('missing/invalid "' + f + '"'); });
-        if (!Array.isArray(r.fedBrackets) || r.fedBrackets.length !== 5) errors.push('"fedBrackets" must be an array of 5 {upTo, rate} entries');
-        else r.fedBrackets.forEach((b, i) => { if (typeof b.rate !== 'number' || (i < 4 && typeof b.upTo !== 'number')) errors.push('fedBrackets[' + i + '] malformed'); });
-        if (!Array.isArray(r.onBrackets) || r.onBrackets.length !== 5) errors.push('"onBrackets" must be an array of 5 {upTo, rate} entries');
-        else r.onBrackets.forEach((b, i) => { if (typeof b.rate !== 'number' || (i < 4 && typeof b.upTo !== 'number')) errors.push('onBrackets[' + i + '] malformed'); });
-        // Newer fields are optional (older prompts won't return them) but must be valid when present.
-        ['onAgeAmount', 'onPensionIncomeAmount', 'onSeniorReductionThreshold', 'onSeniorReductionRate', 'onSurtaxThreshold1', 'onSurtaxRate1', 'onSurtaxThreshold2', 'onSurtaxRate2', 'onTaxReductionBasic', 'rrifMinRate95Plus', 'fedLifReferenceRate'].forEach(f => {
-            if (r[f] !== undefined && (typeof r[f] !== 'number' || isNaN(r[f]))) errors.push('invalid "' + f + '"');
-        });
-        ['withholdingTier1Max', 'withholdingTier2Max', 'withholdingFedRate1', 'withholdingFedRate2', 'withholdingFedRate3', 'withholdingProvRate'].forEach(f => {
-            if (r[f] !== undefined && (typeof r[f] !== 'number' || isNaN(r[f]))) errors.push('invalid "' + f + '"');
-        });
-        ['withholdingFedRate1', 'withholdingFedRate2', 'withholdingFedRate3', 'withholdingProvRate'].forEach(f => {
-            if (typeof r[f] === 'number' && (r[f] < 0 || r[f] > 0.5)) errors.push('"' + f + '" must be a decimal like 0.15');
-        });
-        if (typeof r.withholdingTier1Max === 'number' && typeof r.withholdingTier2Max === 'number' && r.withholdingTier1Max >= r.withholdingTier2Max) errors.push('"withholdingTier1Max" must be smaller than "withholdingTier2Max"');
-        if (r.inflationLongRunRate !== undefined && (typeof r.inflationLongRunRate !== 'number' || isNaN(r.inflationLongRunRate) || r.inflationLongRunRate < 0 || r.inflationLongRunRate > 0.2)) errors.push('"inflationLongRunRate" must be a decimal like 0.02');
-        if (r.inflationNearTermPath !== undefined && (!Array.isArray(r.inflationNearTermPath) || r.inflationNearTermPath.some(x => typeof x !== 'number' || isNaN(x) || x < 0 || x > 0.2))) errors.push('"inflationNearTermPath" must be a list of decimals like [0.021]');
-        if (r.rrifMinRates !== undefined) {
-            if (typeof r.rrifMinRates !== 'object' || r.rrifMinRates === null) errors.push('"rrifMinRates" must be an object keyed by age 71-94');
-            else for (let a = 71; a <= 94; a++) {
-                const v = r.rrifMinRates[String(a)];
-                if (typeof v !== 'number' || isNaN(v) || v <= 0 || v > 1) errors.push('rrifMinRates["' + a + '"] must be a decimal between 0 and 1');
-            }
-        }
-        if (typeof r.rrifMinRate95Plus === 'number' && (r.rrifMinRate95Plus <= 0 || r.rrifMinRate95Plus > 1)) errors.push('"rrifMinRate95Plus" must be a decimal between 0 and 1');
-        if (typeof r.fedLifReferenceRate === 'number' && (r.fedLifReferenceRate <= 0 || r.fedLifReferenceRate > 0.2)) errors.push('"fedLifReferenceRate" must be a decimal like 0.0349');
-        return errors;
-    }
-
-    function importTaxRulesFromJson() {
-        const statusEl = document.getElementById('importStatusMsg');
-        const raw = document.getElementById('importRulesJson').value.trim();
-        if (!raw) {
-            statusEl.innerHTML = '<span style="color:#dc2626;">Paste the JSON block first.</span>';
-            return;
-        }
-        let parsed;
-        try {
-            parsed = JSON.parse(raw);
-        } catch (e) {
-            statusEl.innerHTML = '<span style="color:#dc2626;">That doesn\'t look like valid JSON (' + e.message + '). Make sure you copied the whole block, including the { and } at the start and end.</span>';
-            return;
-        }
-        const errors = validateTaxRulesShape(parsed);
-        if (errors.length > 0) {
-            statusEl.innerHTML = '<span style="color:#dc2626;">This JSON is missing or has invalid fields, so nothing was imported: ' + errors.join('; ') + '.</span>';
-            return;
-        }
-        if (!parsed.verifiedDate) parsed.verifiedDate = new Date().toISOString().slice(0, 10) + ' (imported, no date given)';
-        if (typeof parsed.onExtraCreditsAnnual !== 'number') parsed.onExtraCreditsAnnual = 0;
-        parsed = Object.assign(getDefaultTaxRules(), parsed); // any field the paste omitted keeps its verified default
-        saveTaxRules(parsed);
-        populateTaxRulesForm();
-        updateMainRulesDateLabel();
-        statusEl.innerHTML = '<span style="color:#166534;">✓ Imported. Rates now dated ' + parsed.verifiedDate + '.</span>';
-        document.getElementById('importRulesJson').value = '';
-        showSaveBadge('Tax rules updated!');
-    }
-
-    function copyTaxRulesAsJson() {
-        const json = JSON.stringify(getTaxRules(), null, 2);
-        const box = document.getElementById('exportRulesJson');
-        box.value = json;
-        const statusEl = document.getElementById('copyStatusMsg');
-        box.focus();
-        box.select();
-        box.setSelectionRange(0, json.length);
-        let copied = false;
-        try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(json);
-                copied = true;
-            }
-        } catch (e) { /* fall through to manual-select fallback below */ }
-        if (!copied) {
-            try { copied = document.execCommand('copy'); } catch (e) { /* iOS Safari may block this outside a direct tap in some versions */ }
-        }
-        statusEl.innerText = copied ? '✓ Copied to clipboard' : 'Selected — tap and hold the box → Copy';
-    }
-
-    // ============================================================
-    // TAX CALCULATION ENGINE
-    // Correct method: compute progressive tax on FULL taxable income,
-    // then subtract non-refundable credits (BPA, age amount, pension
-    // amount) — NOT subtract BPA from income before applying brackets.
-    // ============================================================
-    // Brackets are stored with upTo:Infinity for the top (no-ceiling) tier —
-    // but JSON.stringify silently turns Infinity into null, and every save
-    // path (manual edit, paste-import) round-trips rules through JSON via
-    // localStorage. Without this normalization, the top bracket's cap would
-    // silently become 0 after any save, making all income in the top
-    // bracket compute as $0 tax. Treat null/undefined/non-finite as "no
-    // ceiling" wherever a bracket cap is read.
-    function bracketTax(taxableIncome, brackets) {
-        let tax = 0, lastCap = 0;
-        for (const b of brackets) {
-            const cap = (b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? Infinity : b.upTo;
-            if (taxableIncome > lastCap) {
-                tax += (Math.min(taxableIncome, cap) - lastCap) * b.rate;
-                lastCap = cap;
-            } else break;
-        }
-        return tax;
-    }
-
-    function fedBpaCredit(taxableIncome, r) {
-        let bpa;
-        if (taxableIncome <= r.fedBpaPhaseStart) bpa = r.fedBpaFull;
-        else if (taxableIncome >= r.fedBpaPhaseEnd) bpa = r.fedBpaReduced;
-        else {

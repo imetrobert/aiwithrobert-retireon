@@ -1,4 +1,161 @@
-[index.html lines 4319-4691; generated piece, edit index.html itself]
+[index.html lines 4186-4578; generated piece, edit index.html itself]
+    function growWithPeriodicWithdrawals(balance, annualDraw, yearRate, periodsPerYear) {
+        if (balance <= 0 && annualDraw >= 0) return 0; // empty account: nothing to grow unless money is being added (negative draw)
+        if (1 + yearRate <= 0) return Math.max(0, balance - annualDraw);
+        if (annualDraw === 0) return Math.max(0, balance * (1 + yearRate));
+        const n = periodsPerYear;
+        const g = 1 + yearRate;
+        const rPeriod = Math.pow(g, 1 / n) - 1;
+        const wPeriod = annualDraw / n;
+        if (Math.abs(rPeriod) < 1e-12) return Math.max(0, balance - annualDraw);
+        const ending = g * balance - wPeriod * (1 + rPeriod) * (g - 1) / rPeriod;
+        return Math.max(0, ending);
+    }
+
+    function growAsset(initial, annualContrib, years, rate) {
+        let total = initial;
+        for (let i = 0; i < years; i++) total = (total + annualContrib) * (1 + rate);
+        return total;
+    }
+
+    function pensionAmt(monthlyAmt, startAge, ageNow) {
+        if (ageNow < startAge) return 0;
+        let base = monthlyAmt * 12;
+        // CPP can start between 60 and 70: -0.6%/month before 65, +0.7%/month after.
+        let diffMonths = (Math.max(60, Math.min(70, startAge)) - 65) * 12;
+        let mult = 1;
+        if (startAge < 65) mult = 1 + diffMonths * 0.006;
+        else if (startAge > 65) mult = 1 + diffMonths * 0.007;
+        return base * mult;
+    }
+
+    function oasAmt(monthlyAmt, startAge, ageNow) {
+        if (ageNow < startAge) return 0;
+        let base = monthlyAmt * 12;
+        // OAS can be deferred to 70 at most (36% max increase, 0.6%/month).
+        let diffMonths = (Math.min(70, startAge) - 65) * 12;
+        let mult = 1;
+        if (startAge > 65) mult = 1 + diffMonths * 0.006;
+        // Permanent 10% increase to OAS pension at age 75 and over (since July 2022).
+        if (ageNow >= 75) mult *= 1.10;
+        return base * mult;
+    }
+
+    // ============================================================
+    // INFLATION: spending is entered in TODAY'S dollars and grows with
+    // inflation each year so purchasing power stays constant. Modes:
+    //   none   = today's dollars, no inflation (legacy behaviour)
+    //   boc    = long-run rate (Bank of Canada 2% target; also the CPP and
+    //            CPP actuaries' ultimate assumption) every year
+    //   path   = near-term CPI path from the government actuaries (e.g.
+    //            2.1% next year) then the long-run rate
+    //   custom = your own fixed %
+    // Rates live in the Tax & Benefit Rules (inflationLongRunRate,
+    // inflationNearTermPath) so the AI update prompt can refresh them.
+    // ============================================================
+    function inflationRateForYear(p, k, rules) {
+        const mode = p.inflationMode || 'none';
+        if (mode === 'none' || k < 1) return 0;
+        const r = rules || getDefaultTaxRules();
+        const longRun = (typeof r.inflationLongRunRate === 'number') ? r.inflationLongRunRate : 0.02;
+        if (mode === 'custom') return (parseFloat(p.inflationPct) || 0) / 100;
+        if (mode === 'path') {
+            const path = Array.isArray(r.inflationNearTermPath) ? r.inflationNearTermPath : [];
+            return (k - 1 < path.length) ? path[k - 1] : longRun;
+        }
+        return longRun; // 'boc'
+    }
+    function inflationIndex(p, k, rules) {
+        let idx = 1;
+        for (let j = 1; j <= k; j++) idx *= (1 + inflationRateForYear(p, j, rules));
+        return idx;
+    }
+    // Index today's dollar tax parameters forward. Canada indexes brackets,
+    // credits and thresholds to inflation. NOT indexed: the $2,000 federal
+    // pension income amount and the withholding-tax dollar thresholds.
+    function scaleTaxRules(rules, f) {
+        if (!f || f === 1) return rules;
+        const r = Object.assign({}, rules);
+        ['fedBpaFull', 'fedBpaReduced', 'fedBpaPhaseStart', 'fedBpaPhaseEnd', 'fedAgeAmountMax', 'fedAgeAmountThreshold',
+         'onBpa', 'oasClawbackThreshold', 'onAgeAmount', 'onPensionIncomeAmount', 'onSeniorReductionThreshold',
+         'onSurtaxThreshold1', 'onSurtaxThreshold2', 'onTaxReductionBasic', 'onExtraCreditsAnnual'].forEach(k => { if (typeof r[k] === 'number') r[k] = r[k] * f; });
+        const sb = (arr) => (arr || []).map(b => ({ upTo: (b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? b.upTo : b.upTo * f, rate: b.rate }));
+        r.fedBrackets = sb(rules.fedBrackets);
+        // Ontario does not index its $150,000 and $220,000 bracket thresholds.
+        r.onBrackets = (rules.onBrackets || []).map(b => ({ upTo: (b.upTo === 150000 || b.upTo === 220000 || b.upTo === null || b.upTo === undefined || !isFinite(b.upTo)) ? b.upTo : b.upTo * f, rate: b.rate }));
+        return r;
+    }
+    const MONEY_FIELDS = ['splitAdj', 'rrspDraw', 'simRrsp', 'liraDraw', 'simLira', 'homeSaleNet', 'homeSaleTfsa', 'homeSaleNon', 'nonRegDraw', 'simNonReg', 'ftqDraw', 'simFtq', 'tfsaDraw', 'simTfsa',
+        'rlifTransferThisYear', 'oRrsp', 'oRlif', 'oLira', 'oBell', 'oNon', 'oFtq', 'oTfsa', 'ulBellBefore', 'ulOtherBefore', 'ulFromBell', 'ulFromOther', 'rlifUnlockedDraw', 'simRlifUnlocked', 'cppInc', 'oasIncGross', 'oasIncNet', 'pensionInc', 'otherInc', 'fedDcDraw', 'simFedDcBal', 'clawback', 'taxPaid',
+        'withholdingTax', 'whtRrsp', 'whtRlif', 'whtLira', 'whtFtq', 'actualNetTakeHome', 'reinvested', 'nonRegYieldIncome', 'extraRegWithdrawal', 'eventTotalThisYear', 'targetSpend', 'tfsaContribution', 'tfsaAnnualLimit', 'tfsaRoomLeft', 'nonRegCostBase'];
+
+    // ============================================================
+    // WITHDRAWAL PURPOSES — what each account's withdrawal was FOR.
+    // Pure attribution: it splits amounts the simulation has already
+    // decided, so it cannot change any draw, tax, balance or outcome.
+    //
+    //   income   regular living costs (after CPP/OAS/pensions)
+    //   event    a named life event (shown by name)
+    //   tax      extra drawn so after-tax cash still reaches the target —
+    //            earmark it for the tax bill
+    //   transfer money that left the account without being spent: the
+    //            planned melt-down, TFSA top-ups, or a forced RRIF/LIF
+    //            minimum above what was needed (reinvested)
+    //
+    // Each account's draw is split into pieces by the step that drew it, so
+    // the four purposes always add back to that account's draw exactly.
+    // ============================================================
+    const PURPOSE_ACCOUNTS = ['rrsp', 'rlif', 'lira', 'nonReg', 'ftq', 'tfsa'];
+    function attributeWithdrawalPurposes(c) {
+        const z = () => ({ need: 0, forced: 0, melt: 0, refill: 0, gap: 0, event: 0, income: 0, eventNeed: 0 });
+        const acct = {};
+        PURPOSE_ACCOUNTS.forEach(k => { acct[k] = z(); });
+        const draw = k => Math.max(0, c.draws[k] || 0);
+
+        // Registered accounts, peeled in order: TFSA-refill extras, planned melt-down,
+        // the draw that was sized to meet spending, and whatever the minimum forced on top.
+        ['rrsp', 'rlif', 'lira'].forEach(k => {
+            const a = acct[k], d = draw(k);
+            a.refill = Math.min(d, c.refill[k] || 0);
+            a.melt = Math.min(d - a.refill, c.melt[k] || 0);
+            const base = d - a.refill - a.melt;
+            a.need = Math.min(base, c.need[k] || 0);
+            a.forced = base - a.need;
+        });
+        acct.ftq.need = draw('ftq');
+        {   // Non-registered: event draw, TFSA-refill sales, tax gap-fill, then the regular need.
+            const a = acct.nonReg, d = draw('nonReg');
+            a.event = Math.min(d, c.eventNonReg || 0);
+            a.refill = Math.min(d - a.event, c.refillNonReg || 0);
+            a.gap = Math.min(d - a.event - a.refill, c.gapNonReg || 0);
+            a.need = d - a.event - a.refill - a.gap;
+        }
+        {   // TFSA: the event draw, then the after-tax gap-fill.
+            const a = acct.tfsa, d = draw('tfsa');
+            a.event = Math.min(d, c.eventTfsa || 0);
+            a.gap = d - a.event;
+        }
+
+        // Spending-sized draws: living costs first, the registered part of an event after.
+        const order = ['rrsp', 'rlif', 'lira', 'nonReg', 'ftq'];
+        const needTotal = order.reduce((t, k) => t + acct[k].need, 0);
+        const eventFromNeed = Math.min(needTotal, Math.max(0, c.eventRegisteredNeed || 0));
+        let incomeLeft = needTotal - eventFromNeed;
+        order.forEach(k => {
+            const inc = Math.min(acct[k].need, incomeLeft);
+            incomeLeft -= inc;
+            acct[k].income = inc;
+            acct[k].eventNeed = acct[k].need - inc;
+        });
+
+        // The tax bill is paid from cash beyond spending, so cash beyond spending is "tax" until
+        // the bill is covered, in this order: pension income above everyday spending, the gap-fill
+        // draws, forced minimums, the planned melt-down, then TFSA top-ups. Only what is left
+        // after the tax bill genuinely left the account without being spent — that is the
+        // transfer. A gap-fill draw larger than the tax went to living costs (an account ran
+        // short), so that remainder is income, not tax.
+        const taxBill = Math.max(0, c.tax || 0);
+        let taxLeft = Math.max(0, taxBill - Math.max(0, c.pensionExcess || 0));
         const sumOf = f => PURPOSE_ACCOUNTS.reduce((t, k) => t + acct[k][f], 0);
         const gapTotal = acct.nonReg.gap + acct.tfsa.gap;
         const gapToTax = Math.min(gapTotal, taxLeft);
@@ -235,140 +392,3 @@
         let simFedDc = fedDcFuture; // the federal DC DC (federal) part of simLira
         let simRlifUnlocked = 0; // receives the tax-free 50% transfer out of a federal LIRA/LIF
         let rlifTransferDone = false, rlifTransferAge = null, rlifTransferAmount = 0;
-
-        let cgRatio = (p.nonRegCapitalGainsPct / 100) * 0.50;
-        // Capital gains are TRACKED: the account starts with the unrealized-gain share you
-        // entered (so cost base = balance x (1 - gain%)), the cost base only rises when you
-        // add money or reinvest taxed income, and each sale realizes the CURRENT gain share
-        // (1 - cost base / balance). Gains therefore keep growing as the account grows.
-        const cgTracked = (p.cgMethod || 'tracked') === 'tracked';
-        let nonRegACB = Math.min(nonRegFuture, p.currentNonReg * (1 - p.nonRegCapitalGainsPct / 100) + (p.contribNonReg || 0) * yearsToRet);
-        let totalTaxesPaidToday = 0;
-        let depletionAge = null, totalTaxesPaid = 0, totalClawback = 0, totalWithholdingTax = 0, totalPortfolioRemaining = 0;
-        let eventLog = [];
-        // TFSA contribution room for surplus reinvestment: starts empty,
-        // gains the annual limit each year (2026: $7,000, held flat in
-        // today's dollars) plus last year's TFSA withdrawals (re-added the
-        // following January). Surplus beyond room goes to non-registered.
-        const TFSA_ANNUAL_LIMIT = 7000;
-        // TFSA room at retirement = the room you enter (default 0: your TFSA is assumed already
-        // maxed when you retire). From then on each year adds that year's new allowance,
-        // estimated as $7,000 indexed to inflation and rounded to $500 (x2 for a couple).
-        const tfsaPersons = p.calcMode === 'couple' ? 2 : 1;
-        const tfsaLimitAtAge = (age) => (inflOn ? Math.round(TFSA_ANNUAL_LIMIT * idxAtAge(age) / 500) * 500 : TFSA_ANNUAL_LIMIT) * tfsaPersons;
-        let tfsaRoom = Math.max(0, p.tfsaRoomNow || 0), lastTfsaDraw = 0;
-        let gisPrevInc = null; // last year's income without OAS (GIS test)
-        let lastStandardTaxable = 0, lastOasGross = 0; // final-year income, used to stack the tax-at-death on top
-        let scheduleRows = [];
-        const yearReturns = [];   // the market return drawn for each year of this run (used by the Monte Carlo run summary)
-
-        for (let yr = 0; yr < Math.min(50, retDuration); yr++) {
-            let currentAgeSim = p.targetAge + yr;
-            const idxY = idxAtAge(currentAgeSim);                 // price level vs today
-            const infY = infRateAtAge(currentAgeSim);             // this year's inflation
-            const taxRules = scaleTaxRules(taxRulesBase, idxY);   // brackets/credits indexed to this year
-            const annualNetNeedY = Math.max(0, ((p.hhSurv && yr >= p.hhSurv.yr) ? p.hhSurv.need : annualNetNeed) * idxY + hsCostDelta(p, currentAgeSim, idxY));          // spending target in this year's dollars
-            let spouseAgeSim = p.calcMode === 'couple' ? (p.spouseAge + (currentAgeSim - p.currentAge)) : null;
-            let rlifTransferThisYear = 0;
-            let ul = { bB: 0, oB: 0, fB: 0, fO: 0, elig: 1 };
-            if (p.hhSurv && yr === p.hhSurv.yr) {   // household mode: the first spouse has died; their savings roll over to this person tax-free
-                const sv = p.hhSurv, f = idxY / (sv.idx || 1);
-                simRrsp += sv.rrsp * f; simRlifUnlocked += sv.rlif * f; simLira += sv.lira * f; simFedDc += sv.pool * f;
-                simNonReg += sv.non * f; nonRegACB += sv.acb * f; simFtq += sv.ftq * f; simTfsa += sv.tfsa * f;
-            }
-            const tfsaLimitY = tfsaLimitAtAge(currentAgeSim);
-            tfsaRoom += tfsaLimitY + lastTfsaDraw;
-            // Sale of the family home (principal residence: no tax). The net money is added to the TFSA (up to its room) and/or the non-registered account.
-            let hsNet = 0, hsTfsa = 0, hsNon = 0;
-            if (hsActive(p) && Math.round(currentAgeSim) === hsAgeEff(p)) {
-                hsNet = hsNetProceeds(p, idxY);
-                if (hsNet > 0) {
-                    hsTfsa = (p.homeSaleDest === 'nonreg') ? 0 : Math.min(hsNet, Math.max(0, tfsaRoom));
-                    hsNon = hsNet - hsTfsa;
-                    simTfsa += hsTfsa; tfsaRoom -= hsTfsa;
-                    simNonReg += hsNon; nonRegACB += hsNon;
-                }
-            }
-            const opn = { rrsp: simRrsp, rlif: simRlifUnlocked, lira: simLira, bell: simFedDc, non: simNonReg, ftq: simFtq, tfsa: simTfsa };
-
-            // DB pension only pays out once the spouse has actually reached her
-            // own retirement age, and the ~15% CPP-coordination cut only
-            // applies for the years she's actually 65+ — both now evaluated
-            // fresh every year against her own age, not the household's.
-            let annualDb = 0;
-            if (baseAnnualDb > 0 && spouseAgeSim !== null && spouseAgeSim >= spouseRetAge) {
-                annualDb = spouseAgeSim >= 65 ? baseAnnualDb * 0.85 : baseAnnualDb;
-                if (inflOn) {
-                    // Salary is in today's dollars, so the pension starts at the price level of
-                    // her retirement year, then is indexed at only a share of inflation
-                    // (DB pension indexation is partial; default 50% of inflation).
-                    const kStart = Math.max(0, spouseRetAge - p.spouseAge);
-                    let f = inflationIndex(p, kStart, taxRulesBase);
-                    const share = ((p.dbIndexPct ?? 50) / 100);
-                    for (let j = 1; j <= Math.max(0, spouseAgeSim - spouseRetAge); j++) f *= (1 + share * inflationRateForYear(p, kStart + j, taxRulesBase));
-                    annualDb *= f;
-                }
-            }
-
-            // Your own defined-benefit pension: starts at its start age (or today if already paying), amount entered in
-            // today's dollars and then indexed at only a share of inflation. Counts as pension income like the spouse's plan.
-            if ((p.ownPensionAnnual || 0) > 0 && currentAgeSim >= (p.ownPensionStartAge || p.targetAge)) {
-                let ownPension = p.ownPensionAnnual;
-                if (inflOn) {
-                    const effStart = Math.max(p.ownPensionStartAge || p.targetAge, p.currentAge);
-                    const kStartOwn = Math.max(0, effStart - p.currentAge);
-                    let fo = inflationIndex(p, kStartOwn, taxRulesBase);
-                    const shareOwn = ((p.ownPensionIndexPct ?? 50) / 100);
-                    for (let j = 1; j <= Math.max(0, currentAgeSim - effStart); j++) fo *= (1 + shareOwn * inflationRateForYear(p, kStartOwn + j, taxRulesBase));
-                    ownPension *= fo;
-                }
-                annualDb += ownPension;
-            }
-
-            // One-time federal RLIF 50% unlocking: transfer is a tax-free
-            // balance-sheet move (not income, no RRSP room used). Triggers on
-            // the chosen age, or at the first retirement year if an earlier
-            // age was entered (this tool only simulates year-by-year from
-            // retirement onward, so a pre-retirement trigger can't be modeled
-            // separately from the lump pre-retirement growth projection).
-            if (p.rlifUnlockEnabled && !rlifTransferDone && p.rlifUnlockPct > 0 && currentAgeSim >= Math.max(55, p.rlifUnlockAge)) {
-                let pct = Math.min(50, Math.max(0, p.rlifUnlockPct)) / 100;
-                // Both Ontario (50% transfer when opening a LIF) and federal (RLIF route) locked-in
-                // money can be partly unlocked: the federal DC pool and the rest of the balance.
-                const otherLocked = Math.max(0, simLira - simFedDc);
-                const otherEligible = otherLocked; // Ontario (50% within 60 days of opening a LIF) and federal (RLIF route) both allow it
-                const transferAmt = (simFedDc + otherEligible) * pct;
-                ul = { bB: simFedDc, oB: otherLocked, fB: simFedDc * pct, fO: otherEligible * pct, elig: 1 };
-                simFedDc -= simFedDc * pct;
-                simLira -= transferAmt;
-                simRlifUnlocked += transferAmt;
-                rlifTransferThisYear = transferAmt;
-                rlifTransferAmount = transferAmt;
-                rlifTransferAge = currentAgeSim;
-                rlifTransferDone = true;
-            }
-
-            let yearRate = p.returnPost / 100;
-            if (p.returnModel === 'montecarlo') {
-                yearRate = randomNormal(p.mcAvgReturn / 100, p.mcVolatility / 100);
-            } else if (p.returnModel === 'custom') {
-                if (p.customSeqType === 'bear_early') {
-                    if (yr === 0) yearRate = -0.10;
-                    else if (yr === 1) yearRate = -0.05;
-                    else if (yr === 2) yearRate = 0.02;
-                    else yearRate = p.customFallbackReturn / 100;
-                } else if (p.customSeqType === 'bear_severe') {
-                    if (yr === 0) yearRate = -0.20;
-                    else if (yr === 1) yearRate = -0.10;
-                    else if (yr === 2) yearRate = 0.0;
-                    else yearRate = p.customFallbackReturn / 100;
-                } else if (p.customSeqType === 'bull_early') {
-                    if (yr === 0 || yr === 1) yearRate = 0.12;
-                    else if (yr === 2 || yr === 3) yearRate = 0.08;
-                    else yearRate = p.customFallbackReturn / 100;
-                } else if (p.customSeqType === 'stagnant') {
-                    yearRate = yr < 10 ? 0.015 : p.customFallbackReturn / 100;
-                } else {
-                    yearRate = p.customFallbackReturn / 100;
-                }
-            }
