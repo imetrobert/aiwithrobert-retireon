@@ -281,6 +281,10 @@ Each Life event also gets a box **Skip it if that year is a lean year** while th
 
 This is not available in "Me and my spouse" mode.
 
+# Folding the results cards
+
+Tap the title of any card on the results page to close or open it. The retirement calendar starts closed. The results page has no boxes to fill in: to see the Seniors Care at Home credit, enter your expected care and medical costs in Step 2, card **Health and care costs (optional)**.
+
 # Moving around
 
 The **← Back** button at the top, next to Menu, takes you back to the screen you came from (or closes the Menu if it is open). On the results page, **💾 Save scenario** is at both the top and the bottom.
