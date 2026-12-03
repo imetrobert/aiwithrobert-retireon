@@ -1,4 +1,24 @@
-[index.html lines 5888-6183; generated piece, edit index.html itself]
+[index.html lines 5874-6163; generated piece, edit index.html itself]
+    function applyReturnPreset(pre, post) {
+        [['returnPre', pre], ['returnPost', post]].forEach(x => { const e = document.getElementById(x[0]); if (e) { e.value = x[1]; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } });
+        updateReturnPresets();
+    }
+    document.addEventListener('input', e => { if (e.target && /^return(Pre|Post)$/.test(e.target.id)) updateReturnPresets(); });
+    document.addEventListener('DOMContentLoaded', () => setTimeout(updateReturnPresets, 0));
+    function markAllTouched() {
+        document.querySelectorAll('input, select').forEach(e => { e.dataset.touched = '1'; });
+        refreshCollapsibleSummaries(); updateReturnPresets();
+    }
+    function initCollapsibles() {
+        document.querySelectorAll('.asset-row').forEach(card => {
+            const h = card.firstElementChild;
+            if (!h || h.tagName !== 'H4' || card.classList.contains('collapsible')) return;
+            card.classList.add('collapsible');
+            h.innerHTML = '<span class="ch-title">' + h.innerHTML + '</span><span class="ch-sum"></span><span class="ch-chev" aria-hidden="true">›</span>';
+            h.setAttribute('role', 'button');
+            h.tabIndex = 0;
+            const hlp = ACCT_HELP.find(x => x[0].test(card.querySelector('.ch-title').textContent));
+            if (hlp && !card.querySelector(':scope > .acct-help')) { const dv = document.createElement('div'); dv.className = 'acct-help'; dv.textContent = hlp[1]; h.insertAdjacentElement('afterend', dv); }
             const toggle = () => setCardCollapsed(card, !cardIsCollapsed(card));
             h.addEventListener('click', toggle);
             h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
@@ -269,29 +289,3 @@
                     if (dd) srcLines.forEach(sx => { const v = sx[1] * dd[1] / trDen; if (has(v)) acctHtml += '<div class="yp-xfer in"><span>⬅ Transfer in from <em>' + sx[0] + '</em></span><b>' + fmtNum(v) + '</b></div>'; });
                 }
                 x.note.forEach(n => { acctHtml += '<div class="yp-al">' + n + '</div>'; });
-                const RF = (() => {
-                    const L = r.oBell || 0;
-                    if (lbl === 'RRSP / RRIF') return [r.oRrsp, 0, x.wd, 0];
-                    if (lbl === 'Unlocked RRSP / RRIF') return [r.oRlif, unlock, x.wd, 0];
-                    if (lbl === 'Federal pension (DC)') return [L, 0, x.wd, r.ulFromBell || 0];
-                    if (lbl === 'LIRA') return [Math.max(0, (r.oLira || 0) - L), 0, x.wd, r.ulFromOther || 0];
-                    if (/^Locked-in/.test(lbl)) return [r.oLira, 0, x.wd, unlock];
-                    if (lbl === 'Non-registered savings') return [r.oNon, toNon, x.wd, 0];
-                    if (lbl === 'FTQ fund') return [r.oFtq, 0, x.wd, 0];
-                    if (lbl === 'TFSA') return [r.oTfsa, toTfsa, x.wd, 0];
-                    return null;
-                })();
-                if (RF) {
-                    const gr = bv - RF[0] - RF[1] + RF[2] + RF[3];
-                    const rl = (t, v, sign) => '<div class="yp-rl"><span>' + t + '</span><b>' + (sign || '') + fmtNum(Math.abs(v)) + '</b></div>';
-                    acctHtml += '<details class="yp-roll"><summary>Left after growth <b>' + fmtNum(bv) + '</b></summary>' +
-                        rl('Start of year', RF[0]) +
-                        (has(RF[1]) ? rl('+ Moved in', RF[1]) : '') +
-                        (has(RF[2]) ? rl('− Withdrawn', RF[2]) : '') +
-                        (has(RF[3]) ? rl('− Unlocked into the new RRSP / RRIF', RF[3]) : '') +
-                        rl((gr < 0 ? '− ' : '+ ') + 'Market ' + (gr < 0 ? 'loss' : 'growth') + ' (' + (r.rate * 100).toFixed(1) + '% for the year)', gr) +
-                        '<div class="yp-rl tot"><span>= Left in this account</span><b>' + fmtNum(bv) + '</b></div></details></div>';
-                } else acctHtml += '<div class="yp-ab">Left after growth <b>' + fmtNum(bv) + '</b></div></div>';
-            });
-            if (idle.length) acctHtml += '<div class="yp-idle">Not touched this year: ' + idle.join(', ') + '</div>';
-            acctHtml += '<div class="yp-idle">Only RRSP/RRIF and LIF/LIRA withdrawals have tax held back at source, and only above the yearly minimum. Non-registered and TFSA never do.' + (has(r.withholdingTax) ? ' Total held back: about ' + fmtNum(r.withholdingTax) + ', credited against your tax when you file.' : '') + '</div>';

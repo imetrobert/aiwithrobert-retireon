@@ -1,4 +1,36 @@
-[index.html lines 5542-5887; generated piece, edit index.html itself]
+[index.html lines 5516-5873; generated piece, edit index.html itself]
+
+    function copyAuditExport() {
+        const statusEl = document.getElementById('auditExportStatus');
+        if (!lastFinalRun || !lastExportProfile) { statusEl.innerText = 'Calculate a plan first, then export.'; return; }
+        const text = buildAuditExportText();
+        const box = document.getElementById('auditExportBox');
+        box.style.display = 'block';
+        box.value = text;
+        box.focus();
+        box.select();
+        box.setSelectionRange(0, text.length);
+        let copied = false;
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); copied = true; } } catch (e) { /* fall through */ }
+        if (!copied) { try { copied = document.execCommand('copy'); } catch (e) { /* manual copy below */ } }
+        statusEl.innerText = copied ? '✓ Audit export copied (' + Math.round(text.length / 1024) + ' KB) — paste it into the chat.' : 'Selected below — tap and hold the box → Copy, then paste it into the chat.';
+    }
+
+    function downloadAuditExport() {
+        const statusEl = document.getElementById('auditExportStatus');
+        if (!lastFinalRun || !lastExportProfile) { statusEl.innerText = 'Calculate a plan first, then export.'; return; }
+        const text = buildAuditExportText();
+        const blob = new Blob([text], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'retirement-audit-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showSaveBadge('Audit file downloaded!');
+    }
 
     // ---- Compare "extra registered withdrawals" levels on the current plan ----
     function compareExtraWithdrawals() {
@@ -325,23 +357,3 @@
         const a = parseFloat((document.getElementById('returnPre') || {}).value), b = parseFloat((document.getElementById('returnPost') || {}).value);
         document.querySelectorAll('#retPresets button').forEach(x => x.classList.toggle('active', parseFloat(x.dataset.pre) === a && parseFloat(x.dataset.post) === b));
     }
-    function applyReturnPreset(pre, post) {
-        [['returnPre', pre], ['returnPost', post]].forEach(x => { const e = document.getElementById(x[0]); if (e) { e.value = x[1]; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } });
-        updateReturnPresets();
-    }
-    document.addEventListener('input', e => { if (e.target && /^return(Pre|Post)$/.test(e.target.id)) updateReturnPresets(); });
-    document.addEventListener('DOMContentLoaded', () => setTimeout(updateReturnPresets, 0));
-    function markAllTouched() {
-        document.querySelectorAll('input, select').forEach(e => { e.dataset.touched = '1'; });
-        refreshCollapsibleSummaries(); updateReturnPresets();
-    }
-    function initCollapsibles() {
-        document.querySelectorAll('.asset-row').forEach(card => {
-            const h = card.firstElementChild;
-            if (!h || h.tagName !== 'H4' || card.classList.contains('collapsible')) return;
-            card.classList.add('collapsible');
-            h.innerHTML = '<span class="ch-title">' + h.innerHTML + '</span><span class="ch-sum"></span><span class="ch-chev" aria-hidden="true">›</span>';
-            h.setAttribute('role', 'button');
-            h.tabIndex = 0;
-            const hlp = ACCT_HELP.find(x => x[0].test(card.querySelector('.ch-title').textContent));
-            if (hlp && !card.querySelector(':scope > .acct-help')) { const dv = document.createElement('div'); dv.className = 'acct-help'; dv.textContent = hlp[1]; h.insertAdjacentElement('afterend', dv); }

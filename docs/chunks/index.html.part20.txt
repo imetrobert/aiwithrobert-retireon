@@ -1,4 +1,23 @@
-[index.html lines 6394-6632; generated piece, edit index.html itself]
+[index.html lines 6381-6614; generated piece, edit index.html itself]
+    function askAiHtml(rows, p, govAge, oasAge, o) {
+        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+        window._askAiText = askAiText(rows, p, govAge, oasAge, o);
+        return '<div class="chart-card" id="askAi"><h3>' + (fr ? 'Demander à une IA d’expliquer mon plan' : 'Ask an AI to explain my plan') + '</h3>' +
+            '<p class="chart-note">' + (fr ? 'Copie un résumé sans nom, sans numéro de compte et avec des montants arrondis. Collez-le dans ChatGPT, Claude, Gemini ou une autre IA. Cette page n’envoie rien.' : 'Copies a summary with no names, no account numbers and rounded amounts. Paste it into ChatGPT, Claude, Gemini or any AI chat. This page sends nothing anywhere.') + '</p>' +
+            '<button type="button" class="save-btn" onclick="askAiCopy(this)">' + (fr ? '📋 Copier le résumé et la question' : '📋 Copy the summary and question') + '</button>' +
+            '<details style="margin-top:8px"><summary>' + (fr ? 'Voir le texte' : 'Show the text') + '</summary><pre style="white-space:pre-wrap;font-size:12px">' + window._askAiText.replace(/</g, '&lt;') + '</pre></details></div>';
+    }
+    function askAiCopy(btn) {
+        const t = window._askAiText || '', fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+        const done = () => { btn.textContent = fr ? '✓ Copié : collez-le dans votre IA' : '✓ Copied: paste it into your AI chat'; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { prompt(fr ? 'Copiez ce texte :' : 'Copy this text:', t); });
+        else prompt(fr ? 'Copiez ce texte :' : 'Copy this text:', t);
+    }
+    // ---- What your heirs receive (2026-12-01): the plan's estate at the end, the tax at death (registered accounts
+    // are taxed as income on the final return), and the probate cost by province. Ontario's estate administration
+    // tax is 1.5% of the estate's value above $50,000 (nothing on the first $50,000), only on assets that pass through
+    // the will: accounts with a named beneficiary and jointly owned property usually do not. Quebec: a notarial will
+    // needs no probate; other wills need a court verification with a fixed fee.
     function estateCardHtml(te, estate, dollars) {
         if (!te) return '';
         const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
@@ -213,28 +232,4 @@
     function hhSetPct(id, v) {
         const el = document.getElementById(id); if (el) el.value = (v === null || v === undefined || v === '') ? '' : v;
         const o = document.getElementById(id + 'O'); if (o) o.value = (v === null || v === undefined || v === '' || !isFinite(parseFloat(v))) ? '' : String(Math.round((100 - parseFloat(v)) * 100) / 100);
-    }
-    function hhEnsureEventPct() {
-        [['event', 'Amount'], ['recur', 'Amount']].forEach(k => {
-            for (let n = 1; n <= 10; n++) {
-                if (document.getElementById(k[0] + n + 'Pct')) continue;
-                const amt = document.getElementById(k[0] + n + k[1]), card = amt && amt.closest('.asset-row'); if (!card) continue;
-                const d = document.createElement('div'); d.className = 'hh-evpct'; d.hidden = true;
-                d.innerHTML = '<label for="' + k[0] + n + 'Pct">Share you pay (%)</label><input type="number" id="' + k[0] + n + 'Pct" min="0" max="100" step="any" placeholder="Blank = you pay all">'
-                    + '<label for="' + k[0] + n + 'PctO" class="hh-evo">Spouse / others (%)</label><input type="number" id="' + k[0] + n + 'PctO" min="0" max="100" step="any" placeholder="0">';
-                card.appendChild(d);
-                const mine = d.querySelector('#' + k[0] + n + 'Pct'), oth = d.querySelector('#' + k[0] + n + 'PctO'); let busy = false;
-                mine.addEventListener('input', () => { if (busy) return; const v = hhPctVal(mine.id); oth.value = v === null ? '' : String(Math.round((100 - v) * 100) / 100); });
-                oth.addEventListener('input', () => { const v = hhPctVal(oth.id); busy = true; mine.value = v === null ? '' : String(Math.round((100 - v) * 100) / 100); mine.dispatchEvent(new Event('input', { bubbles: true })); mine.dispatchEvent(new Event('change', { bubbles: true })); busy = false; });
-            }
-        });
-        const st = document.querySelector('.question-step[data-step="7"]');
-        if (st && !document.getElementById('hhEvNote')) {
-            const nt = document.createElement('span'); nt.className = 'note-text hh-evpct'; nt.id = 'hhEvNote'; nt.hidden = true;
-            nt.textContent = 'For each event, enter the % you pay. The other box shows the rest (spouse or others) and adjusts with it. Leave it blank and you pay all of it. Only your share is counted in your plan.';
-            const head = st.querySelector('.step-head'); if (head) head.insertAdjacentElement('afterend', nt); else st.insertBefore(nt, st.firstChild);
-            const ob = document.createElement('div'); ob.className = 'hh-evopt'; ob.id = 'hhEvOpt'; ob.hidden = true;
-            ob.innerHTML = '<button type="button" class="secondary" onclick="hhRecommendEvents()">Recommend an optimized split of these events</button><div class="exp-rec" id="hhEvRec"></div>';
-            nt.insertAdjacentElement('afterend', ob);
-        }
     }

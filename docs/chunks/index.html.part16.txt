@@ -1,4 +1,18 @@
-[index.html lines 5318-5541; generated piece, edit index.html itself]
+[index.html lines 5310-5515; generated piece, edit index.html itself]
+
+        summaryHtml += summaryLongevityHtml;
+        if (p.rlifUnlockEnabled && p.rlifUnlockAgeEntered && p.rlifUnlockAgeEntered < 55) {
+            summaryHtml += `<p>⚠️ <span class="alert-highlight">Unlock age adjusted:</span> you entered ${p.rlifUnlockAgeEntered}, but the federal one-time 50% unlock is only available from age 55, so the model unlocked at 55.</p>`;
+        }
+        if (p.rlifUnlockEnabled && p.rlifUnlockAgeEntered >= 55 && p.rlifUnlockAgeEntered < p.rlifUnlockAge) {
+            summaryHtml += `<p>⚠️ <span class="alert-highlight">Unlock age adjusted:</span> you entered ${p.rlifUnlockAgeEntered}, but unlocking cannot happen before you retire (age ${p.rlifUnlockAge}), so the model unlocks at ${p.rlifUnlockAge}.</p>`;
+        }
+        const overWithheld = finalRun.scheduleRows.filter(r => r.age <= p.lifeExpectancy && (r.withholdingTax - r.taxPaid) > 500);
+        if (overWithheld.length) {
+            const maxOver = Math.max.apply(null, overWithheld.map(r => r.withholdingTax - r.taxPaid));
+            summaryHtml += `<p>🔶 <span class="highlight">Cash-flow timing:</span> in ${overWithheld.length} year(s) (ages ${overWithheld[0].age}–${overWithheld[overWithheld.length - 1].age}) your institution would withhold up to ${fmtNum(maxOver)} more than your actual tax. You'd get it back when you file, so you'd need roughly that much extra cash on hand at withdrawal time — the model assumes your full spending amount arrives each year.</p>`;
+        }
+        summaryHtml += `<p class="note-text">Simplifications still in this model: forced RRIF/LIF minimum withdrawals use the standard CRA prescribed-factor table (not your specific plan's terms); OAS clawback in couple mode assumes income splits evenly between spouses; and the Ontario age and pension credits, surtax and Health Premium are modeled, but any other Ontario credits (for example the Ontario Trillium Benefit, which is not tax) are not; add other credits manually in the Tax &amp; Benefit Rules panel. Treat this as a directional planning tool, not a substitute for an accountant or financial planner.</p>`;
 
         document.getElementById('summaryOutput').innerHTML = summaryHtml;
         renderResultsUi(finalRun, p, taxRules, chosenCppAge, chosenOasAge);
@@ -190,36 +204,4 @@
         let text = JSON.stringify(out, null, 1);
         text = text.replace('"__ROWS__"', '[\n' + rows.map(r => ' ' + JSON.stringify(r)).join(',\n') + '\n ]');
         return text;
-    }
-
-    function copyAuditExport() {
-        const statusEl = document.getElementById('auditExportStatus');
-        if (!lastFinalRun || !lastExportProfile) { statusEl.innerText = 'Calculate a plan first, then export.'; return; }
-        const text = buildAuditExportText();
-        const box = document.getElementById('auditExportBox');
-        box.style.display = 'block';
-        box.value = text;
-        box.focus();
-        box.select();
-        box.setSelectionRange(0, text.length);
-        let copied = false;
-        try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); copied = true; } } catch (e) { /* fall through */ }
-        if (!copied) { try { copied = document.execCommand('copy'); } catch (e) { /* manual copy below */ } }
-        statusEl.innerText = copied ? '✓ Audit export copied (' + Math.round(text.length / 1024) + ' KB) — paste it into the chat.' : 'Selected below — tap and hold the box → Copy, then paste it into the chat.';
-    }
-
-    function downloadAuditExport() {
-        const statusEl = document.getElementById('auditExportStatus');
-        if (!lastFinalRun || !lastExportProfile) { statusEl.innerText = 'Calculate a plan first, then export.'; return; }
-        const text = buildAuditExportText();
-        const blob = new Blob([text], { type: 'application/json;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'retirement-audit-' + new Date().toISOString().slice(0, 10) + '.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showSaveBadge('Audit file downloaded!');
     }

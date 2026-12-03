@@ -1,4 +1,4 @@
-[index.html lines 4707-5043; generated piece, edit index.html itself]
+[index.html lines 4707-5039; generated piece, edit index.html itself]
             const whtNow = () => calcWithholdingTax(Math.max(0, rrspDraw - (whtMinApplies ? forcedRrsp : 0)), taxRules)
                 + calcWithholdingTax(Math.max(0, rlifUnlockedDraw - ((whtMinApplies && !rlifTransferThisYear) ? forcedRlifUnlocked : 0)), taxRules)
                 + calcWithholdingTax(Math.max(0, liraDraw - (whtLifMinApplies ? forcedLira : 0)), taxRules)
@@ -182,6 +182,12 @@
                     netCashFromTaxableSources = (totalCashReceived - taxPaid) - yearClawback;
                 }
             };
+            // Registered gap-fill: when the non-registered account and the TFSA could not cover the after-tax gap,
+            // take more from the RRSP / RLIF / LIF (within its cap) so the spending target is met. Solved exactly like the top-ups above.
+            {
+                const gapReg = Math.max(0, combinedTargetThisYear - netCashFromTaxableSources - tfsaDraw);
+                if (gapReg > 1) { tuPurpose = 'gap'; topUpFromRegistered(gapReg); }
+            }
             // Optional rule: no TFSA contributions in a year when the market return is zero or negative.
             // The unused room carries forward, so the next up-year can use it.
             const tfsaSkipThisYear = (p.tfsaSkipLossYears === 'on') && (yearRate <= 0);
@@ -326,13 +332,3 @@
         if (!run || !mc || !run.yearReturns || p.hhRole || !finals || !finals.length) return '';
         const yrs = run.yearReturns.filter(y => y.age <= p.lifeExpectancy);
         if (!yrs.length) return '';
-        const pc = v => (v < 0 ? '−' : '+') + Math.abs(v * 100).toFixed(1) + '%';
-        const mean = a => a.reduce((t, y) => t + y.r, 0) / a.length;
-        let worst = yrs[0], best = yrs[0];
-        yrs.forEach(y => { if (y.r < worst.r) worst = y; if (y.r > best.r) best = y; });
-        const firstN = yrs.slice(0, 5), firstAvg = mean(firstN), assumed = p.mcAvgReturn / 100;
-        const rank = Math.round(100 * finals.filter(f => f < run.finalPortfolio).length / finals.length);
-        const kind = rank < 25 ? 'rough' : (rank > 75 ? 'lucky' : 'typical');
-        const verdict = { rough: 'a rougher-than-typical market', typical: 'a typical market', lucky: 'a luckier-than-typical market' }[kind];
-        const startNote = firstAvg < assumed - 0.03 ? 'A weak start hurts most: you are drawing money while prices are down.'
-            : (firstAvg > assumed + 0.03 ? 'A strong start helps most: early gains keep compounding for decades.' : '');

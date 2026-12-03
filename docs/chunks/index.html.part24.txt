@@ -1,4 +1,60 @@
-[index.html lines 7473-7786; generated piece, edit index.html itself]
+[index.html lines 7423-7734; generated piece, edit index.html itself]
+    function oiUpdateTotal() {
+        const t = oiTotal(oiDraft || {}, oiRange());
+        document.getElementById('oiTotal').textContent = oiMoney(t.total);
+        document.getElementById('oiErr').hidden = true;
+    }
+    function oiCommit() {
+        const r = oiRange(), list = oiClean(oiDraft);
+        if (!r || !oiTotal(list, r).years) { document.getElementById('oiErr').hidden = false; return; }
+        OI = { on: true, list: list };
+        oiDraft = null; closeOi(); oiUi();
+        try { saveProfileProgress(); showSaveBadge('Saved for this scenario'); } catch (e) { /* ignore */ }
+    }
+
+    function showInfo(title, html) {
+        let sh = document.getElementById('infoSheet');
+        if (!sh) {
+            sh = document.createElement('div'); sh.id = 'infoSheet';
+            sh.innerHTML = '<div class="bd" onclick="closeInfo()"></div><div class="sh" role="dialog" aria-modal="true"><h3></h3><div class="tx"></div><button type="button" class="x secondary" onclick="closeInfo()"><span>Got it</span></button></div>';
+            document.body.appendChild(sh);
+        }
+        sh.querySelector('h3').textContent = title || 'More info';
+        sh.querySelector('.tx').innerHTML = html;
+        sh.classList.add('open');
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    function closeInfo() { const sh = document.getElementById('infoSheet'); if (sh) sh.classList.remove('open'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeInfo(); closeExp(); } });
+    function initInfoNotes() {
+        document.querySelectorAll('.note-text').forEach(n => {
+            if (n.id || n.dataset.info || n.closest('#infoSheet')) return;
+            const txt = (n.textContent || '').trim();
+            if (txt.length <= 90) return;
+            let title = 'More info', prev = n.previousElementSibling;
+            for (let i = 0; i < 6 && prev; i++, prev = prev.previousElementSibling) {
+                if (prev.tagName === 'LABEL') { title = prev.textContent.trim().replace(/:+$/, ''); break; }
+            }
+            // Two notes in a row share one button: the second is added to the first one's pop-up.
+            const prevBtn = n.previousElementSibling;
+            if (prevBtn && prevBtn.classList.contains('info-btn') && prevBtn._holder) {
+                prevBtn._holder.insertAdjacentHTML('beforeend', '<p>' + n.innerHTML + '</p>');
+                n.dataset.info = '1'; n.remove(); return;
+            }
+            const holder = document.createElement('div');
+            holder.innerHTML = '<p>' + n.innerHTML + '</p>';
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'info-btn';
+            btn._holder = holder;
+            btn.innerHTML = '<i class="info-i">i</i> <span>Why this matters</span>';
+            btn.addEventListener('click', () => showInfo(title, holder.innerHTML));
+            n.dataset.info = '1';
+            n.replaceWith(btn);
+        });
+        // Wordy banners become one-line expandable tips (the banner itself is kept intact inside).
+        const TIPS = [['Returns and inflation', 'ⓘ About returns and inflation'], ['Payout frequency', 'ⓘ About payout frequency'], ['How the model funds each event', 'ⓘ How events are paid for']];
+        document.querySelectorAll('.question-step .verify-banner').forEach(b => {
+            if (b.dataset.tip || b.querySelector('[id]')) return; b.dataset.tip = '1';
             const t = (b.textContent || '').trim();
             let head = 'ⓘ Good to know';
             TIPS.forEach(x => { if (t.indexOf(x[0]) === 0) head = x[1]; });
@@ -255,61 +311,3 @@
     var FILE_FORMAT = 'onrp-encrypted', BUNDLE_FORMAT = 'onrp-bundle', KDF_ITER = 600000;
     var AAD = new TextEncoder().encode('onrp-encrypted:1');
     var unlocked = null; // profiles read from the last opened file
-
-    function $(id) { return document.getElementById(id); }
-    function b64(buf) {
-        var u = new Uint8Array(buf), s = '';
-        for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-        return btoa(s);
-    }
-    function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-    function cryptoOk() { return !!(window.crypto && crypto.subtle && window.isSecureContext !== false); }
-    function say(id, msg, cls) {
-        var el = $(id); if (!el) return;
-        el.className = 'ai-msg' + (cls ? ' ' + cls : '');
-        el.textContent = msg;
-    }
-    function deriveKey(pass, salt, iter) {
-        return crypto.subtle.importKey('raw', new TextEncoder().encode(pass.normalize('NFKC')), 'PBKDF2', false, ['deriveKey'])
-            .then(function (base) {
-                return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base,
-                    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-            });
-    }
-    function encryptJson(obj, pass) {
-        var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-        return deriveKey(pass, salt, KDF_ITER).then(function (key) {
-            return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: AAD }, key, new TextEncoder().encode(JSON.stringify(obj)));
-        }).then(function (ct) {
-            return { format: FILE_FORMAT, version: 1, cipher: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', iterations: KDF_ITER,
-                     salt: b64(salt), iv: b64(iv), data: b64(ct) };
-        });
-    }
-    function decryptFile(file, pass) {
-        if (!file || file.format !== FILE_FORMAT || file.version !== 1 || !file.salt || !file.iv || !file.data) return Promise.reject(new Error('format'));
-        var iter = Math.min(Math.max(parseInt(file.iterations, 10) || KDF_ITER, 100000), 5000000);
-        return deriveKey(pass, unb64(file.salt), iter).then(function (key) {
-            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv), additionalData: AAD }, key, unb64(file.data));
-        }).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
-    }
-    function safeName(s) {
-        return (s || 'client').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'client';
-    }
-    function saveText(name, text) {
-        var blob = new Blob([text], { type: 'application/octet-stream' });
-        var file = null;
-        try { file = new File([blob], name, { type: 'application/octet-stream' }); } catch (e) { /* older browsers */ }
-        var url = URL.createObjectURL(blob), a = document.createElement('a');
-        a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        return file;
-    }
-
-    // ---- export ----
-    function currentProfileWithResults() {
-        var p = getProfileData();
-        p.results = resultsSummary();
-        return p;
-    }
-    window.vaultExport = function () {
-        if (!cryptoOk()) { say('vaultExportMsg', 'This browser cannot encrypt here. Open the page over https (or from a normal browser) and try again.', 'bad'); return; }

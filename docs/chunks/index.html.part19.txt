@@ -1,4 +1,30 @@
-[index.html lines 6184-6393; generated piece, edit index.html itself]
+[index.html lines 6164-6380; generated piece, edit index.html itself]
+                const RF = (() => {
+                    const L = r.oBell || 0;
+                    if (lbl === 'RRSP / RRIF') return [r.oRrsp, 0, x.wd, 0];
+                    if (lbl === 'Unlocked RRSP / RRIF') return [r.oRlif, unlock, x.wd, 0];
+                    if (lbl === 'Federal pension (DC)') return [L, 0, x.wd, r.ulFromBell || 0];
+                    if (lbl === 'LIRA') return [Math.max(0, (r.oLira || 0) - L), 0, x.wd, r.ulFromOther || 0];
+                    if (/^Locked-in/.test(lbl)) return [r.oLira, 0, x.wd, unlock];
+                    if (lbl === 'Non-registered savings') return [r.oNon, toNon, x.wd, 0];
+                    if (lbl === 'FTQ fund') return [r.oFtq, 0, x.wd, 0];
+                    if (lbl === 'TFSA') return [r.oTfsa, toTfsa, x.wd, 0];
+                    return null;
+                })();
+                if (RF) {
+                    const gr = bv - RF[0] - RF[1] + RF[2] + RF[3];
+                    const rl = (t, v, sign) => '<div class="yp-rl"><span>' + t + '</span><b>' + (sign || '') + fmtNum(Math.abs(v)) + '</b></div>';
+                    acctHtml += '<details class="yp-roll"><summary>Left after growth <b>' + fmtNum(bv) + '</b></summary>' +
+                        rl('Start of year', RF[0]) +
+                        (has(RF[1]) ? rl('+ Moved in', RF[1]) : '') +
+                        (has(RF[2]) ? rl('− Withdrawn', RF[2]) : '') +
+                        (has(RF[3]) ? rl('− Unlocked into the new RRSP / RRIF', RF[3]) : '') +
+                        rl((gr < 0 ? '− ' : '+ ') + 'Market ' + (gr < 0 ? 'loss' : 'growth') + ' (' + (r.rate * 100).toFixed(1) + '% for the year)', gr) +
+                        '<div class="yp-rl tot"><span>= Left in this account</span><b>' + fmtNum(bv) + '</b></div></details></div>';
+                } else acctHtml += '<div class="yp-ab">Left after growth <b>' + fmtNum(bv) + '</b></div></div>';
+            });
+            if (idle.length) acctHtml += '<div class="yp-idle">Not touched this year: ' + idle.join(', ') + '</div>';
+            acctHtml += '<div class="yp-idle">Only RRSP/RRIF and LIF/LIRA withdrawals have tax held back at source, and only above the yearly minimum. Non-registered and TFSA never do.' + (has(r.withholdingTax) ? ' Total held back: about ' + fmtNum(r.withholdingTax) + ', credited against your tax when you file.' : '') + '</div>';
             const stepH = (n, t, v) => '<div class="yp-step"><h4><i>' + n + '</i><em>' + t + '</em>' + (v === null ? '' : '<span>' + fmtNum(v) + '</span>') + '</h4>';
             const body =
                 '<div class="yp-top"><span>Total to take out this year</span><b>' + fmtNum(withdrawn) + '</b></div>' +
@@ -190,22 +216,3 @@
             : 'Here is the summary of a retirement plan made with an online planner (Canada). Explain it to me in plain words, tell me the 3 things to check first, and give me 5 questions to ask a financial planner. Do not give specific investment advice.';
         return ask + '\n\n' + lines.join('\n');
     }
-    function askAiHtml(rows, p, govAge, oasAge, o) {
-        const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
-        window._askAiText = askAiText(rows, p, govAge, oasAge, o);
-        return '<div class="chart-card" id="askAi"><h3>' + (fr ? 'Demander à une IA d’expliquer mon plan' : 'Ask an AI to explain my plan') + '</h3>' +
-            '<p class="chart-note">' + (fr ? 'Copie un résumé sans nom, sans numéro de compte et avec des montants arrondis. Collez-le dans ChatGPT, Claude, Gemini ou une autre IA. Cette page n’envoie rien.' : 'Copies a summary with no names, no account numbers and rounded amounts. Paste it into ChatGPT, Claude, Gemini or any AI chat. This page sends nothing anywhere.') + '</p>' +
-            '<button type="button" class="save-btn" onclick="askAiCopy(this)">' + (fr ? '📋 Copier le résumé et la question' : '📋 Copy the summary and question') + '</button>' +
-            '<details style="margin-top:8px"><summary>' + (fr ? 'Voir le texte' : 'Show the text') + '</summary><pre style="white-space:pre-wrap;font-size:12px">' + window._askAiText.replace(/</g, '&lt;') + '</pre></details></div>';
-    }
-    function askAiCopy(btn) {
-        const t = window._askAiText || '', fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
-        const done = () => { btn.textContent = fr ? '✓ Copié : collez-le dans votre IA' : '✓ Copied: paste it into your AI chat'; };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => { prompt(fr ? 'Copiez ce texte :' : 'Copy this text:', t); });
-        else prompt(fr ? 'Copiez ce texte :' : 'Copy this text:', t);
-    }
-    // ---- What your heirs receive (2026-12-01): the plan's estate at the end, the tax at death (registered accounts
-    // are taxed as income on the final return), and the probate cost by province. Ontario's estate administration
-    // tax is 1.5% of the estate's value above $50,000 (nothing on the first $50,000), only on assets that pass through
-    // the will: accounts with a named beneficiary and jointly owned property usually do not. Quebec: a notarial will
-    // needs no probate; other wills need a court verification with a fixed fee.
