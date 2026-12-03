@@ -269,7 +269,7 @@ Under each account balance in Step 2 you see the date it was last updated. The d
 
 Once a year, replace each balance with the real amount from your statement. Each time you press "Show my plan", the planner keeps a forecast of where every account should be. When you later type a real balance, the box shows **Forecast vs actual**: what the plan said, what you really have, and the difference. If you are ahead or behind, it also shows roughly how many points a year your real return differs from the return in Step 3. Treat that as a hint: one year of markets is noisy.
 
-If nothing changed, tap "My balances above are right today" to record the check. Press "Show my plan" again afterwards so the next forecast starts from your new balances. This works for one person; it is not available in "Me and my spouse" mode.
+While your balances are up to date the box stays closed with a green tick and the next refresh date; when a refresh is due it opens in red and also appears on the results page. If nothing changed, tap "My balances above are right today" to record the check. Press "Show my plan" again afterwards so the next forecast starts from your new balances. This works for one person; it is not available in "Me and my spouse" mode.
 
 # Lower spending after a losing year
 
