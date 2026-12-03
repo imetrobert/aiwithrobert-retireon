@@ -1,4 +1,4 @@
-[index.html lines 595-887; generated piece, edit index.html itself]
+[index.html lines 599-891; generated piece, edit index.html itself]
 
 <nav class="stepper" id="stepper" aria-label="Plan steps">
     <div class="stepper-track"><div class="progress-fill" id="progressFill"></div></div>

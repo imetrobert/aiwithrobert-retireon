@@ -1,4 +1,4 @@
-[index.html lines 1194-1475; generated piece, edit index.html itself]
+[index.html lines 1198-1480; generated piece, edit index.html itself]
 
             <label for="lifeExpectancy" style="margin-top:12px;">Plan until age</label>
             <input type="number" id="lifeExpectancy" value="90" min="70" max="110">
@@ -13,6 +13,7 @@
             <div class="results-head">
                 <div class="step-head" style="margin:0;"><div class="eyebrow">Results</div><h2>Your retirement plan</h2></div>
                 <button type="button" class="save-btn" style="min-height:42px;padding:0 1rem;" onclick="showStep(3)">Test different returns</button>
+                <button type="button" class="save-btn" id="saveScenarioTop" style="min-height:42px;padding:0 1rem;" onclick="saveScenario()">💾 Save scenario</button>
             </div>
             <div class="balBox" id="balBoxResults"></div>
             <div id="leanResultBox"></div>

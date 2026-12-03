@@ -1,4 +1,4 @@
-[index.html lines 2683-3084; generated piece, edit index.html itself]
+[index.html lines 2688-3089; generated piece, edit index.html itself]
     function oneTapRulesRender() {
         const box = document.getElementById('oneTapRules');
         if (!box) return;

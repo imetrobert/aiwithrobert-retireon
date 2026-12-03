@@ -1,4 +1,37 @@
-[index.html lines 4579-4909; generated piece, edit index.html itself]
+[index.html lines 4563-4905; generated piece, edit index.html itself]
+
+        const rrspFuture = growAsset(p.currentRrsp, p.contribRrsp, yearsToRet, preRate);
+        const tfsaFuture = growAsset(p.currentTfsa, p.contribTfsa, yearsToRet, preRate);
+        // The federal DC pension is its own entry and is always a FEDERAL locked-in pool;
+        // the LIRA balance follows the chosen jurisdiction. simLira below is the total of
+        // both (so reporting is unchanged) and simFedDc is the federal part of it.
+        const fedDcFuture = growAsset(p.fedDcBalance || 0, p.contribFedDc || 0, yearsToRet, preRate);
+        const liraFuture = growAsset(p.liraBalance || 0, p.contribLira || 0, yearsToRet, preRate) + fedDcFuture;
+        const ftqFuture = growAsset(p.ftqBalance, p.contribFtq, yearsToRet, preRate);
+        const nonRegFuture = growAsset(p.currentNonReg, p.contribNonReg, yearsToRet, preRate);
+        const spouseTfsaFuture = p.calcMode === 'couple' ? growAsset(p.spouseTfsa, p.spouseContribTfsa, yearsToRet, preRate) : 0;
+
+        const annualNetNeed = getAnnualNetNeed(p);
+
+        // DB pension setup: the pension only starts once your spouse actually
+        // retires from HER own job, which may be a different age/year than
+        // yours. Previously this assumed she retired the same calendar year
+        // as you and applied the 65+ CPP-coordination reduction as a single
+        // static check at that instant — both are now evaluated per-year
+        // against her own age track inside the loop below.
+        let baseAnnualDb = 0;
+        const spouseRetAge = p.spouseRetirementAge || p.targetAge;
+        if (p.calcMode === 'couple' && p.spouseDbStartYear && p.spouseDbSalary > 0) {
+            const spouseRetirementYear = currentYear + Math.max(0, spouseRetAge - p.spouseAge);
+            const totalServiceYears = Math.max(0, Math.min(40, spouseRetirementYear - p.spouseDbStartYear));
+            baseAnnualDb = 0.02 * totalServiceYears * p.spouseDbSalary;
+        }
+
+        let simRrsp = rrspFuture, simLira = liraFuture, simNonReg = nonRegFuture, simFtq = ftqFuture;
+        let simTfsa = tfsaFuture + spouseTfsaFuture;
+        let simFedDc = fedDcFuture; // the federal DC DC (federal) part of simLira
+        let simRlifUnlocked = 0; // receives the tax-free 50% transfer out of a federal LIRA/LIF
+        let rlifTransferDone = false, rlifTransferAge = null, rlifTransferAmount = 0;
 
         let cgRatio = (p.nonRegCapitalGainsPct / 100) * 0.50;
         // Capital gains are TRACKED: the account starts with the unrealized-gain share you
@@ -309,24 +342,3 @@
             let taxableNonRegGenerated = nonRegDraw * cgRatio;
             let remainingTaxableNeeded3 = Math.max(0, remainingTaxableNeeded2 - (nonRegDraw - eventNonRegDraw));
             let ftqDraw = Math.min(simFtq, remainingTaxableNeeded3);
-
-            // Withholding tax: computed per account on the portion above that
-            // account's own minimum (RRSP/RLIF-unlocked/LIRA-LIF), and on the
-            // full amount for FTQ (which has no RRIF-style minimum). This is
-            // informational cash-flow timing only — it's already inside
-            // taxPaid below via the real tax engine, not an extra cost.
-            // The RRIF/LIF minimum is only exempt once a RRIF/LIF actually
-            // exists and has a mandatory minimum (conversion by age 71).
-            // Before that, every dollar of a lump-sum registered withdrawal
-            // is withheld on its GROSS amount — no minimum is subtracted.
-            // RRSP: minimum only exists once converted to a RRIF (by 71).
-            // LIRA/LIF: the declared jurisdiction sets the earliest age a
-            // LIF can be opened (Ontario = FSRA rules; federal =
-            // PBSA/OSFI). Both are 55 today. From that age the LIF's
-            // mandatory minimum (the Income Tax Act RRIF formula, identical
-            // for both jurisdictions) is exempt from withholding; below it
-            // the draw is withheld on its gross amount. What differs by
-            // jurisdiction is the LIF MAXIMUM (Ontario 6% table from 55,
-            // federal capped per OSFI), not the withholding rule.
-            const whtMinApplies = currentAgeSim >= 71;
-            const whtLifMinApplies = lifOpen;

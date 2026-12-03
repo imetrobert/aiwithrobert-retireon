@@ -1,4 +1,43 @@
-[index.html lines 4186-4578; generated piece, edit index.html itself]
+[index.html lines 4164-4562; generated piece, edit index.html itself]
+
+    function startNewScenario() {
+        if (!confirm('Start a new blank scenario? Anything unsaved in the current form will be lost — already-saved scenarios stay in "Manage Saved Profiles".')) return;
+        localStorage.removeItem('onrp_profile_v1');
+        location.reload();
+    }
+
+    // ============================================================
+    // SIMULATION ENGINE
+    // ============================================================
+    // Formats a number as "$1,234" with no sign — callers wrap outflow
+    // columns (draws/tax/clawback/spend) in parentheses in the table markup
+    // itself, matching standard accounting convention for money leaving an
+    // account, while balance columns are left as plain positive figures.
+    function fmtNum(n) {
+        return '$' + Math.round(n).toLocaleString();
+    }
+
+    // Frequency helpers: spending target can be entered as a monthly or
+    // weekly figure — everything downstream works off the annualized total
+    // and the number of payout periods per year.
+    function getPeriodsPerYear(p) {
+        return freqMult(p.spendFrequency);
+    }
+    // weekly / monthly / yearly helpers (spending target and expense rows)
+    function freqMult(f) { return f === 'weekly' ? 52 : f === 'yearly' ? 1 : 12; }
+    function freqWord(f) { return f === 'weekly' ? 'week' : f === 'yearly' ? 'year' : 'month'; }
+    function freqShort(f) { return f === 'weekly' ? 'wk' : f === 'yearly' ? 'yr' : 'mo'; }
+    function getAnnualNetNeed(p) {
+        return p.spendAmount * getPeriodsPerYear(p);
+    }
+
+    // Grows a balance for one year given a total amount withdrawn that year,
+    // paid out in equal installments at the START of each payout period
+    // (weekly or monthly) rather than as a single lump sum at the start of
+    // the year. More frequent, smaller withdrawals leave money invested
+    // longer on average, so they earn slightly more growth than one annual
+    // lump withdrawal — this is a closed-form equivalent of looping through
+    // each period individually (verified against a brute-force loop).
     function growWithPeriodicWithdrawals(balance, annualDraw, yearRate, periodsPerYear) {
         if (balance <= 0 && annualDraw >= 0) return 0; // empty account: nothing to grow unless money is being added (negative draw)
         if (1 + yearRate <= 0) return Math.max(0, balance - annualDraw);
@@ -359,36 +398,3 @@
         let preRate = p.returnPre / 100;
         if (realBasis) preRate = (1 + preRate) * (yearsToRet > 0 ? Math.pow(inflationIndex(p, yearsToRet, taxRulesBase), 1 / yearsToRet) : (1 + inflationRateForYear(p, 1, taxRulesBase))) - 1;
         const periodsPerYear = getPeriodsPerYear(p);
-
-        const rrspFuture = growAsset(p.currentRrsp, p.contribRrsp, yearsToRet, preRate);
-        const tfsaFuture = growAsset(p.currentTfsa, p.contribTfsa, yearsToRet, preRate);
-        // The federal DC pension is its own entry and is always a FEDERAL locked-in pool;
-        // the LIRA balance follows the chosen jurisdiction. simLira below is the total of
-        // both (so reporting is unchanged) and simFedDc is the federal part of it.
-        const fedDcFuture = growAsset(p.fedDcBalance || 0, p.contribFedDc || 0, yearsToRet, preRate);
-        const liraFuture = growAsset(p.liraBalance || 0, p.contribLira || 0, yearsToRet, preRate) + fedDcFuture;
-        const ftqFuture = growAsset(p.ftqBalance, p.contribFtq, yearsToRet, preRate);
-        const nonRegFuture = growAsset(p.currentNonReg, p.contribNonReg, yearsToRet, preRate);
-        const spouseTfsaFuture = p.calcMode === 'couple' ? growAsset(p.spouseTfsa, p.spouseContribTfsa, yearsToRet, preRate) : 0;
-
-        const annualNetNeed = getAnnualNetNeed(p);
-
-        // DB pension setup: the pension only starts once your spouse actually
-        // retires from HER own job, which may be a different age/year than
-        // yours. Previously this assumed she retired the same calendar year
-        // as you and applied the 65+ CPP-coordination reduction as a single
-        // static check at that instant — both are now evaluated per-year
-        // against her own age track inside the loop below.
-        let baseAnnualDb = 0;
-        const spouseRetAge = p.spouseRetirementAge || p.targetAge;
-        if (p.calcMode === 'couple' && p.spouseDbStartYear && p.spouseDbSalary > 0) {
-            const spouseRetirementYear = currentYear + Math.max(0, spouseRetAge - p.spouseAge);
-            const totalServiceYears = Math.max(0, Math.min(40, spouseRetirementYear - p.spouseDbStartYear));
-            baseAnnualDb = 0.02 * totalServiceYears * p.spouseDbSalary;
-        }
-
-        let simRrsp = rrspFuture, simLira = liraFuture, simNonReg = nonRegFuture, simFtq = ftqFuture;
-        let simTfsa = tfsaFuture + spouseTfsaFuture;
-        let simFedDc = fedDcFuture; // the federal DC DC (federal) part of simLira
-        let simRlifUnlocked = 0; // receives the tax-free 50% transfer out of a federal LIRA/LIF
-        let rlifTransferDone = false, rlifTransferAge = null, rlifTransferAmount = 0;

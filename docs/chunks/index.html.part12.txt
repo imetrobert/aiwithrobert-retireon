@@ -1,4 +1,20 @@
-[index.html lines 3798-4185; generated piece, edit index.html itself]
+[index.html lines 3799-4163; generated piece, edit index.html itself]
+        const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
+        const close = mode => { ov.remove(); cb(mode, mode === 'new' ? nameIn.value.trim() || (label + ' (copy)') : null); };
+        card.appendChild(mk('h3', 'Save scenario', 'margin:0 0 8px;'));
+        card.appendChild(mk('p', 'You are working in “' + label + '”. What would you like to do?', 'margin:0 0 12px;'));
+        const b1 = mk('button', 'Overwrite “' + label + '”', 'width:100%;margin:0;'); b1.type = 'button'; b1.className = 'save-btn'; b1.onclick = () => close('overwrite');
+        card.appendChild(b1);
+        card.appendChild(mk('p', 'Replaces the saved copy with what is on screen.', 'margin:4px 0 14px;font-size:13px;color:#64748b;'));
+        card.appendChild(mk('p', 'Name for the new scenario', 'margin:0 0 4px;font-weight:600;'));
+        const nameIn = document.createElement('input'); nameIn.type = 'text'; nameIn.maxLength = 60; nameIn.value = defName || (label + ' (copy)'); nameIn.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px;';
+        card.appendChild(nameIn);
+        const b2 = mk('button', 'Save as a new scenario', 'width:100%;margin:0 0 8px;'); b2.type = 'button'; b2.className = 'save-btn'; b2.onclick = () => close('new');
+        card.appendChild(b2);
+        const b3 = mk('button', 'Cancel', 'width:100%;margin:0;'); b3.type = 'button'; b3.className = 'secondary'; b3.onclick = () => close(null);
+        card.appendChild(b3);
+        ov.appendChild(card); document.body.appendChild(ov);
+    };
     function saveWithChoice(done) {
         const lbl = savedScenarioLabel();
         if (lbl === null) { done(); return; }
@@ -348,42 +364,3 @@
             else showSaveBadge('Could not reach the cloud. Nothing was deleted');
         });
     }
-
-    function startNewScenario() {
-        if (!confirm('Start a new blank scenario? Anything unsaved in the current form will be lost — already-saved scenarios stay in "Manage Saved Profiles".')) return;
-        localStorage.removeItem('onrp_profile_v1');
-        location.reload();
-    }
-
-    // ============================================================
-    // SIMULATION ENGINE
-    // ============================================================
-    // Formats a number as "$1,234" with no sign — callers wrap outflow
-    // columns (draws/tax/clawback/spend) in parentheses in the table markup
-    // itself, matching standard accounting convention for money leaving an
-    // account, while balance columns are left as plain positive figures.
-    function fmtNum(n) {
-        return '$' + Math.round(n).toLocaleString();
-    }
-
-    // Frequency helpers: spending target can be entered as a monthly or
-    // weekly figure — everything downstream works off the annualized total
-    // and the number of payout periods per year.
-    function getPeriodsPerYear(p) {
-        return freqMult(p.spendFrequency);
-    }
-    // weekly / monthly / yearly helpers (spending target and expense rows)
-    function freqMult(f) { return f === 'weekly' ? 52 : f === 'yearly' ? 1 : 12; }
-    function freqWord(f) { return f === 'weekly' ? 'week' : f === 'yearly' ? 'year' : 'month'; }
-    function freqShort(f) { return f === 'weekly' ? 'wk' : f === 'yearly' ? 'yr' : 'mo'; }
-    function getAnnualNetNeed(p) {
-        return p.spendAmount * getPeriodsPerYear(p);
-    }
-
-    // Grows a balance for one year given a total amount withdrawn that year,
-    // paid out in equal installments at the START of each payout period
-    // (weekly or monthly) rather than as a single lump sum at the start of
-    // the year. More frequent, smaller withdrawals leave money invested
-    // longer on average, so they earn slightly more growth than one annual
-    // lump withdrawal — this is a closed-form equivalent of looping through
-    // each period individually (verified against a brute-force loop).

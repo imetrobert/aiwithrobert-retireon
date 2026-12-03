@@ -1,4 +1,4 @@
-[index.html lines 308-594; generated piece, edit index.html itself]
+[index.html lines 308-598; generated piece, edit index.html itself]
 
         /* ---------- Folds (details) and segmented control ---------- */
         details.fold { background: #fff; border: 1px solid var(--border-soft); border-radius: 14px; margin: 0.7rem 0; box-shadow: var(--shadow-sm); }
@@ -185,6 +185,9 @@
             body.print-purposes .purpose-key, body.print-key .purpose-key { display: flex !important; }
         }
         .hdr-actions { display: flex; gap: 0.4rem; align-items: center; flex-shrink: 0; }
+        .brand > div:last-child { min-width: 0; overflow: hidden; }
+        .back-btn[hidden] { display: none !important; }
+        @media (max-width: 480px) { .hdr-actions .menu-btn { padding-left: 0.7rem; padding-right: 0.7rem; } }
         .lang-btn { padding: 0 0.7rem !important; font-weight: 800 !important; letter-spacing: 0.04em; min-width: 44px; }
         .save-badge { white-space: normal !important; text-align: center; width: max-content; max-width: calc(100vw - 2rem); border-radius: 18px !important; }
     </style>
@@ -271,6 +274,7 @@ details.resultnote:has(#deficitReportBanner:empty):has(#mcReportBanner:empty){di
             </div>
         </div>
         <div class="hdr-actions">
+            <button type="button" class="menu-btn back-btn" id="navBackBtn" onclick="navBack()" aria-label="Back" hidden>← Back</button>
             <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="toolMenu" onclick="toggleMenu()">☰ Menu</button>
         </div>
     </div>

@@ -1,4 +1,4 @@
-[index.html lines 6821-7111; generated piece, edit index.html itself]
+[index.html lines 6871-7161; generated piece, edit index.html itself]
     function hhEnsureEventPct() {
         [['event', 'Amount'], ['recur', 'Amount']].forEach(k => {
             for (let n = 1; n <= 10; n++) {

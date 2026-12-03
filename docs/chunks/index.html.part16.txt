@@ -1,4 +1,13 @@
-[index.html lines 5243-5515; generated piece, edit index.html itself]
+[index.html lines 5251-5532; generated piece, edit index.html itself]
+
+        return { yearReturns, taxAtDeath: estate, totalTaxesPaidToday, depletionAge, totalTaxesPaid, totalClawback, totalWithholdingTax, finalPortfolio: endPortfolio, endState: { rrsp: simRrsp, rlif: simRlifUnlocked, lira: simLira, pool: simFedDc, non: simNonReg, acb: nonRegACB, ftq: simFtq, tfsa: simTfsa, idx: idxEnd, age: estAge }, scheduleRows, rlifTransferDone, rlifTransferAge, rlifTransferAmount, eventLog, accum: { yearsToRet, preRate } };
+    }
+
+    // ---- Monte Carlo run summary: says what kind of market THIS run drew, so the headline numbers have context ----
+    function mcRunBannerHtml(p, run, mc, finals) {
+        if (!run || !mc || !run.yearReturns || p.hhRole || !finals || !finals.length) return '';
+        const yrs = run.yearReturns.filter(y => y.age <= p.lifeExpectancy);
+        if (!yrs.length) return '';
         const pc = v => (v < 0 ? '−' : '+') + Math.abs(v * 100).toFixed(1) + '%';
         const mean = a => a.reduce((t, y) => t + y.r, 0) / a.length;
         let worst = yrs[0], best = yrs[0];

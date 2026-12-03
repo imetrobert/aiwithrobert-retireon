@@ -1,4 +1,25 @@
-[index.html lines 4910-5242; generated piece, edit index.html itself]
+[index.html lines 4906-5250; generated piece, edit index.html itself]
+
+            // Withholding tax: computed per account on the portion above that
+            // account's own minimum (RRSP/RLIF-unlocked/LIRA-LIF), and on the
+            // full amount for FTQ (which has no RRIF-style minimum). This is
+            // informational cash-flow timing only — it's already inside
+            // taxPaid below via the real tax engine, not an extra cost.
+            // The RRIF/LIF minimum is only exempt once a RRIF/LIF actually
+            // exists and has a mandatory minimum (conversion by age 71).
+            // Before that, every dollar of a lump-sum registered withdrawal
+            // is withheld on its GROSS amount — no minimum is subtracted.
+            // RRSP: minimum only exists once converted to a RRIF (by 71).
+            // LIRA/LIF: the declared jurisdiction sets the earliest age a
+            // LIF can be opened (Ontario = FSRA rules; federal =
+            // PBSA/OSFI). Both are 55 today. From that age the LIF's
+            // mandatory minimum (the Income Tax Act RRIF formula, identical
+            // for both jurisdictions) is exempt from withholding; below it
+            // the draw is withheld on its gross amount. What differs by
+            // jurisdiction is the LIF MAXIMUM (Ontario 6% table from 55,
+            // federal capped per OSFI), not the withholding rule.
+            const whtMinApplies = currentAgeSim >= 71;
+            const whtLifMinApplies = lifOpen;
             const whtNow = () => calcWithholdingTax(Math.max(0, rrspDraw - (whtMinApplies ? forcedRrsp : 0)), taxRules)
                 + calcWithholdingTax(Math.max(0, rlifUnlockedDraw - ((whtMinApplies && !rlifTransferThisYear) ? forcedRlifUnlocked : 0)), taxRules)
                 + calcWithholdingTax(Math.max(0, liraDraw - (whtLifMinApplies ? forcedLira : 0)), taxRules)
@@ -323,12 +344,3 @@
             portfolioAtEndToday: endPortfolio / idxEnd,
             afterTaxEstate: endPortfolio - estTax
         };
-
-        return { yearReturns, taxAtDeath: estate, totalTaxesPaidToday, depletionAge, totalTaxesPaid, totalClawback, totalWithholdingTax, finalPortfolio: endPortfolio, endState: { rrsp: simRrsp, rlif: simRlifUnlocked, lira: simLira, pool: simFedDc, non: simNonReg, acb: nonRegACB, ftq: simFtq, tfsa: simTfsa, idx: idxEnd, age: estAge }, scheduleRows, rlifTransferDone, rlifTransferAge, rlifTransferAmount, eventLog, accum: { yearsToRet, preRate } };
-    }
-
-    // ---- Monte Carlo run summary: says what kind of market THIS run drew, so the headline numbers have context ----
-    function mcRunBannerHtml(p, run, mc, finals) {
-        if (!run || !mc || !run.yearReturns || p.hhRole || !finals || !finals.length) return '';
-        const yrs = run.yearReturns.filter(y => y.age <= p.lifeExpectancy);
-        if (!yrs.length) return '';

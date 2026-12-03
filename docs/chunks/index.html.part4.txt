@@ -1,4 +1,4 @@
-[index.html lines 888-1193; generated piece, edit index.html itself]
+[index.html lines 892-1197; generated piece, edit index.html itself]
 
             <div class="asset-row">
                 <h4>Non-registered savings</h4>

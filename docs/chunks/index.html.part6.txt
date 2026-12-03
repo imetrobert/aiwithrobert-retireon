@@ -1,4 +1,4 @@
-[index.html lines 1476-1878; generated piece, edit index.html itself]
+[index.html lines 1481-1883; generated piece, edit index.html itself]
 
             <div class="tax-rules-box">
                 <h4>Ontario Surtax and Tax Reduction</h4>
