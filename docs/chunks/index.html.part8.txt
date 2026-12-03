@@ -1,4 +1,4 @@
-[index.html lines 2308-2694; generated piece, edit index.html itself]
+[index.html lines 2308-2694; generated piece: copy FIND text from here; the change file names index.html]
 
     // ============================================================
     // TAX & BENEFIT RULES — editable, versioned, stored separately

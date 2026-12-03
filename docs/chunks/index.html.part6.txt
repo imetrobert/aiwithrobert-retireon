@@ -1,4 +1,4 @@
-[index.html lines 1475-1890; generated piece, edit index.html itself]
+[index.html lines 1475-1890; generated piece: copy FIND text from here; the change file names index.html]
 
             <div class="tax-rules-box">
                 <h4>Ontario Senior Credits (age 65+)</h4>

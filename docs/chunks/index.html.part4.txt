@@ -1,4 +1,4 @@
-[index.html lines 885-1191; generated piece, edit index.html itself]
+[index.html lines 885-1191; generated piece: copy FIND text from here; the change file names index.html]
 
             <div class="asset-row" style="display:none">
                 <h4>FTQ fund (taxed as income)</h4>

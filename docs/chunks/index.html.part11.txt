@@ -1,4 +1,4 @@
-[index.html lines 3437-3757; generated piece, edit index.html itself]
+[index.html lines 3437-3757; generated piece: copy FIND text from here; the change file names index.html]
 
     // Run fn with a fixed random stream so the same inputs always give the same result (and different
     // scenarios face the same random markets). Restores the real random source afterwards.

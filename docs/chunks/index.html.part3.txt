@@ -1,4 +1,4 @@
-[index.html lines 599-884; generated piece, edit index.html itself]
+[index.html lines 599-884; generated piece: copy FIND text from here; the change file names index.html]
 
 <nav class="stepper" id="stepper" aria-label="Plan steps">
     <div class="stepper-track"><div class="progress-fill" id="progressFill"></div></div>
