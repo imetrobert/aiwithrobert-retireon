@@ -1,4 +1,177 @@
-[index.html lines 3590-3954; generated piece, edit index.html itself]
+[index.html lines 3585-3919; generated piece, edit index.html itself]
+
+    // Called after every plan run: remember what the plan expects each balance to be, year by year from today.
+    function balRecordForecast(p, run) {
+        if (!p || p.calcMode === 'couple' || !run || !run.accum) return;
+        const n = run.accum.yearsToRet, r = run.accum.preRate, rows = [];
+        const g = (init, c, k) => Math.round(growAsset(init || 0, c || 0, k, r));
+        for (let k = 0; k <= BAL_YEARS; k++) {
+            if (k < n) { rows.push([g(p.currentRrsp, p.contribRrsp, k), g(p.currentTfsa, p.contribTfsa, k), g(p.liraBalance, p.contribLira, k), g(p.fedDcBalance, p.contribFedDc, k), g(p.currentNonReg, p.contribNonReg, k), g(p.ftqBalance, p.contribFtq, k)]); continue; }
+            const row = p.returnModel === 'montecarlo' ? null : run.scheduleRows.find(x => Math.round(x.age) === Math.round(p.currentAge) + k);
+            rows.push(row ? [Math.round((row.oRrsp || 0) + (row.oRlif || 0)), Math.round(row.oTfsa || 0), Math.max(0, Math.round((row.oLira || 0) - (row.oBell || 0))), Math.round(row.oBell || 0), Math.round(row.oNon || 0), Math.round(row.oFtq || 0)] : [null, null, null, null, null, null]);
+        }
+        BAL.fc = { savedOn: balIso(), keys: BAL_ACCTS.map(a => a.key), rows: rows, infl: p.inflationMode || 'none' };
+        balRender();
+    }
+
+    function balStatus() {
+        const today = balIso(), out = [];
+        BAL_ACCTS.forEach(a => {
+            const el = document.getElementById(a.id);
+            if (!el) return;
+            const v = balVal(a.id), d = BAL.dates[a.id] || null;
+            out.push({ id: a.id, key: a.key, label: a.label, value: v, date: d, days: d ? balDays(d, today) : null, stale: v > 0 && (!d || balDays(d, today) > BAL_STALE_DAYS) });
+        });
+        return out;
+    }
+
+    function balConfirmAll() {
+        BAL_ACCTS.forEach(a => { if (document.getElementById(a.id) && balVal(a.id) > 0) balOnChange(a.id); });
+    }
+    function balGoImport() {
+        showStep(2);
+        const b = document.getElementById('trackerImportBlock');
+        if (b) { try { setCardCollapsed(b, false); } catch (e) { /* already open */ } setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }
+    }
+
+    function balLatestLog() {
+        const m = {};
+        BAL.log.forEach(e => { if (!m[e.key] || e.date >= m[e.key].date) m[e.key] = e; });
+        return m;
+    }
+
+    function balDiffHtml(onlyDate) {
+        const latest = balLatestLog();
+        const list = BAL_ACCTS.map(a => latest[a.key]).filter(e => e && (!onlyDate || e.date === onlyDate));
+        if (!list.length) return '';
+        let sa = 0, sf = 0, st = 0, rows = '';
+        list.forEach(e => {
+            const a = BAL_ACCTS.find(x => x.key === e.key), diff = e.actual - e.forecast, pct = e.forecast > 0 ? diff / e.forecast * 100 : null;
+            sa += e.actual; sf += e.forecast; st += e.t;
+            rows += '<tr style="border-top:1px solid #e2e8f0;"><td><span>' + escHtml(a.label) + '</span><br><span style="color:#64748b;">' + escHtml(balDateText(e.date)) + '</span></td><td style="text-align:right;">' + balMoney(e.forecast) + '</td><td style="text-align:right;">' + balMoney(e.actual) + '</td><td style="text-align:right;color:' + (diff < 0 ? '#b45309' : '#166534') + ';">' + (diff >= 0 ? '+' : '−') + balMoney(Math.abs(diff)) + (pct === null ? '' : '<br>' + (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%') + '</td></tr>';
+        });
+        let h = '<div style="font-weight:600;margin:10px 0 4px;">Forecast vs actual</div><table style="width:100%;border-collapse:collapse;font-size:12px;"><tr style="text-align:left;color:#64748b;"><th>Account</th><th style="text-align:right;">Plan said</th><th style="text-align:right;">Actual</th><th style="text-align:right;">Difference</th></tr>' + rows + '</table>';
+        if (sf > 0) {
+            const gap = sa / sf - 1, years = st / list.length;
+            if (Math.abs(gap) < 0.005) h += '<div style="margin-top:6px;"><span>Overall you are right on the plan.</span></div>';
+            else {
+                h += '<div style="margin-top:6px;"><span>Overall your accounts are</span> <strong><span>' + Math.abs(gap * 100).toFixed(1) + '%</span> <span>' + (gap > 0 ? 'ahead of' : 'behind') + '</span></strong> <span>the plan.</span></div>';
+                if (years >= 0.5) h += '<div style="margin-top:4px;"><span>' + (years >= 1.5 ? 'Spread over about ' + years.toFixed(1) + ' years, that is roughly' : 'Spread over about ' + years.toFixed(1) + ' year, that is roughly') + '</span> <strong><span>' + (gap > 0 ? '+' : '−') + Math.abs(gap * 100 / years).toFixed(1) + '</span> <span>points a year</span></strong> <span>compared with the return in your plan (Step 3). It is a hint, not a verdict: one year of markets is noisy.</span></div>';
+            }
+            h += '<div style="color:#64748b;margin-top:4px;"><span>The forecast assumes the savings and withdrawals in your plan, so saving more or less than planned also shows up here.</span></div>';
+            if (BAL.fc && BAL.fc.infl === 'none') h += '<div style="color:#64748b;margin-top:4px;"><span>Your plan is in today\'s dollars while real balances include inflation, so actual amounts tend to look higher.</span></div>';
+        }
+        return h;
+    }
+
+    function balPanelHtml() {
+        if (!balOn()) return '';
+        const st = balStatus().filter(s => s.value > 0 || s.date);
+        if (!st.length) return '';
+        const stale = st.filter(s => s.stale);
+        const dated = st.filter(s => s.date).map(s => s.date).sort();
+        let h = '<div style="border:1px solid ' + (stale.length ? '#d97706' : '#cbd5e1') + ';border-radius:8px;padding:10px 12px;background:' + (stale.length ? '#fffbeb' : '#f8fafc') + ';font-size:13px;margin:10px 0;">';
+        h += '<div style="font-weight:700;"><span>Balance check-up</span></div>';
+        h += '<div style="margin:4px 0;"><span>Once a year, replace each balance with the real amount from your statement. The plan then shows how far it was from the forecast, so it can be adjusted.</span></div>';
+        if (stale.length) h += '<div style="color:#92400e;margin:4px 0;"><strong><span>Time to refresh:</span></strong> ' + stale.map(s => '<span>' + escHtml(s.label) + '</span>').join('<span>, </span>') + ' <span>' + (stale.some(s => !s.date) ? '(some have no update date yet)' : '(last updated over a year ago)') + '</span></div>';
+        else if (dated.length) h += '<div style="color:#166534;margin:4px 0;"><span>Balances are up to date. Next refresh due about</span> <strong>' + escHtml(balDateText(balIso(new Date(Date.parse(dated[0] + 'T12:00:00') + BAL_STALE_DAYS * 86400000)))) + '</strong></div>';
+        h += '<table style="width:100%;border-collapse:collapse;font-size:12px;">';
+        st.forEach(s => { h += '<tr style="border-top:1px solid #e2e8f0;"><td><span>' + escHtml(s.label) + '</span></td><td style="text-align:right;">' + balMoney(s.value) + '</td><td style="text-align:right;color:' + (s.stale ? '#b45309' : '#64748b') + ';">' + (s.date ? escHtml(balDateText(s.date)) : '<span>no date yet</span>') + '</td></tr>'; });
+        h += '</table>';
+        h += balDiffHtml(null);
+        if (BAL.log.length && BAL.fc && BAL.fc.savedOn < BAL.log[BAL.log.length - 1].date) h += '<div style="color:#64748b;margin-top:6px;"><span>Press “Show my plan” again so the new forecast starts from these updated balances.</span></div>';
+        h += '<div style="margin-top:8px;">' + (document.getElementById('trackerImportBlock') ? '<button type="button" class="secondary" onclick="balGoImport()">Import from my ETF tracker</button> ' : '') + '<button type="button" class="secondary" onclick="balConfirmAll()">My balances above are right today</button></div>';
+        return h + '</div>';
+    }
+
+    function balRender() {
+        BAL_ACCTS.forEach(a => {
+            const el = document.getElementById(a.id);
+            if (!el) return;
+            let line = document.getElementById('balDate_' + a.id);
+            if (!line) { line = document.createElement('div'); line.id = 'balDate_' + a.id; line.className = 'bal-date'; line.style.cssText = 'font-size:12px;margin:2px 0 6px;'; el.insertAdjacentElement('afterend', line); }
+            const d = BAL.dates[a.id], v = balVal(a.id);
+            if (!balOn() || (!d && !(v > 0))) { line.textContent = ''; return; }
+            if (!d) { line.style.color = '#64748b'; line.innerHTML = '<span>No update date yet. It is set when you change this figure or import it.</span>'; return; }
+            const days = balDays(d, balIso()), old = days > BAL_STALE_DAYS && v > 0;
+            line.style.color = old ? '#b45309' : '#64748b';
+            line.innerHTML = '<span>Balance updated</span> <span>' + balDateText(d) + '</span>' + (old ? ' <span>(over a year ago, please refresh from your statement)</span>' : '');
+        });
+        const html = balPanelHtml();
+        document.querySelectorAll('.balBox').forEach(b => { b.innerHTML = html; });
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+
+    function saveProfileProgress() {
+        const profile = getProfileData();
+        let allProfiles = JSON.parse(localStorage.getItem('onrp_profiles_v1') || '{}');
+        // A calculation refreshes the inputs but must not quietly demote a profile
+        // the user saved on purpose back to a "draft".
+        const prev = allProfiles[profile.id];
+        if (prev && prev.savedExplicitly) { profile.savedExplicitly = true; profile.explicitSavedMs = prev.explicitSavedMs; }
+        // A scenario saved on purpose changes only when you save it again: a calculation keeps the edits as a draft
+        // (so a reload does not lose them) but leaves the saved copy, its name and its results as they were.
+        if (prev && prev.savedExplicitly) {
+            profile.dirty = planSig(profile) !== planSig(prev);
+            localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
+            showSaveBadge("Draft auto-saved");
+            return;
+        }
+        localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
+        allProfiles[profile.id] = profile;
+        localStorage.setItem('onrp_profiles_v1', JSON.stringify(allProfiles));
+        showSaveBadge("Draft auto-saved");
+    }
+
+    // ---- Save profile & results ------------------------------------------
+    // The headline figures of the last calculation, kept with the saved
+    // profile so scenarios can be compared in "Manage Saved Profiles".
+    function resultsSummary() {
+        if (!lastFinalRun) return null;
+        const mc = lastAuditMeta && lastAuditMeta.monteCarlo;
+        return {
+            savedAt: new Date().toISOString(),
+            model: lastExportProfile ? lastExportProfile.returnModel : null,
+            depletionAge: lastFinalRun.depletionAge,
+            finalPortfolio: Math.round(lastFinalRun.finalPortfolio || 0),
+            totalTaxesPaid: Math.round(lastFinalRun.totalTaxesPaid || 0),
+            taxAtDeath: Math.round((lastFinalRun.taxAtDeath && lastFinalRun.taxAtDeath.taxAtDeath) || 0),
+            mc: mc ? {
+                trials: mc.trials, successRate: mc.successRate, medianDepletionAge: mc.medianDepletionAge,
+                p10: Math.round(mc.p10Portfolio), p50: Math.round(mc.p50Portfolio), p90: Math.round(mc.p90Portfolio)
+            } : null
+        };
+    }
+    function resultsLine(r) {
+        if (!r) return '';
+        const money = n => '$' + Math.round(n).toLocaleString();
+        if (r.mc) return Math.round(r.mc.successRate * 100) + '% success (' + r.mc.trials + ' trials) · median ending ' + money(r.mc.p50);
+        return (r.depletionAge !== null && r.depletionAge !== undefined ? 'Funds run short at age ' + r.depletionAge : 'Funds last the whole plan') + ' · ending ' + money(r.finalPortfolio);
+    }
+
+    // ---- Save choice: when you are already working in a saved scenario, overwrite it or save a new one ----
+    const CUR_KEY = 'onrp_profile_v1';
+    function savedScenarioLabel() {
+        try {
+            const c = JSON.parse(localStorage.getItem(CUR_KEY) || 'null'), s = c && c.id && getAllProfiles()[c.id];
+            if (s && s.savedExplicitly) return s.name || 'this scenario';
+        } catch (e) { /* treated as not working in a saved scenario */ }
+        return null;
+    }
+    window.saveDetach = function (newName) {
+        document.getElementById('profileName').value = newName;
+        const rb = document.getElementById('resultsProfileName'); if (rb) rb.value = newName;
+        try { localStorage.removeItem(CUR_KEY); } catch (e) { /* ignore */ }
+        if (window.awrResetPlan) window.awrResetPlan();
+    };
+    // Inline dialog (window.confirm is unreliable on iPhone). cb(mode, newName): mode is 'overwrite', 'new' or null (cancel).
+    window.askSaveChoice = function (label, cb, defName) {
+        const old = document.getElementById('saveChoice'); if (old) old.remove();
+        const ov = document.createElement('div');
+        ov.id = 'saveChoice';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;';
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:90vh;overflow:auto;';
         const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
         const close = mode => { ov.remove(); cb(mode, mode === 'new' ? nameIn.value.trim() || (label + ' (copy)') : null); };
         card.appendChild(mk('h3', 'Save scenario', 'margin:0 0 8px;'));
@@ -161,206 +334,3 @@
     // Calculate can't quietly re-create it.
     let pendingDeleteId = null;
     let renamingId = null;
-
-    function escHtml(t) {
-        return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-    function getAllProfiles() {
-        try { return JSON.parse(localStorage.getItem('onrp_profiles_v1') || '{}'); } catch (e) { return {}; }
-    }
-    function putAllProfiles(all) {
-        localStorage.setItem('onrp_profiles_v1', JSON.stringify(all));
-    }
-
-    // ---- Device vs cloud status per scenario --------------------------------
-    // The cloud copy is encrypted, so this page cannot read it. Instead it remembers a fingerprint of
-    // each scenario at the moment it was last saved to the cloud FROM THIS DEVICE and compares it.
-    let justSavedId = null;
-    const SYNC_KEY = 'onrp_profiles_v1_cloudsync';
-    function planSig(p) {
-        const c = Object.assign({}, p);
-        ['timestamp', 'timestampMs', 'explicitSavedMs', 'savedExplicitly', 'results', 'savedStep', 'dirty'].forEach(k => delete c[k]);
-        const norm = v => Array.isArray(v) ? v.map(norm) : (v && typeof v === 'object') ? Object.keys(v).sort().reduce((o, k) => (o[k] = norm(v[k]), o), {}) : v;
-        const str = JSON.stringify(norm(c));
-        let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
-        return String(h) + ':' + str.length;
-    }
-    function getSyncMap() { try { return JSON.parse(localStorage.getItem(SYNC_KEY) || '{}'); } catch (e) { return {}; } }
-    window.planCloudMark = function (p) {
-        try { const m = getSyncMap(); m[p.id] = planSig(p); localStorage.setItem(SYNC_KEY, JSON.stringify(m)); } catch (e) { /* status just stays unknown */ }
-    };
-    // For the cloud list: how does this device's copy of the same scenario compare with the cloud one?
-    window.planDeviceState = function (cloudP) {
-        const dv = cloudP && getAllProfiles()[cloudP.id];
-        if (!dv) return 'none';
-        return planSig(dv) === planSig(cloudP) ? 'same' : 'diff';
-    };
-
-    function renderProfileManager() {
-        renderCloudBox();
-        const container = document.getElementById('profileListContainer');
-        const allProfiles = getAllProfiles();
-        const keys = Object.keys(allProfiles).sort((a, b) => (allProfiles[b].timestampMs || 0) - (allProfiles[a].timestampMs || 0));
-
-        if (keys.length === 0) {
-            container.innerHTML = '<p>No saved profiles archived yet.</p>';
-            return;
-        }
-        let html = '';
-        const syncMap = getSyncMap();
-        let latestId = null, latestMs = 0;
-        keys.forEach(k => { const p = allProfiles[k]; if (p.savedExplicitly && (p.explicitSavedMs || 0) > latestMs) { latestMs = p.explicitSavedMs; latestId = k; } });
-        keys.forEach((k, i) => {
-            const p = allProfiles[k];
-            const isJust = justSavedId === k, isLatest = isJust || (k === latestId && Date.now() - latestMs < 24 * 3600 * 1000);
-            const sync = !syncMap[k] ? 'none' : (syncMap[k] === planSig(p) ? 'same' : 'diff');
-            const btn = 'padding:6px 12px; font-size:12px;';
-            const syncBtn = (sync === 'same' || !cloudOn()) ? '' : `<button type="button" style="${btn}" data-act="sync" data-id="${escHtml(k)}">Sync to cloud</button>`;
-            const syncHtml = !cloudOn() ? '' : sync === 'same' ? '<span style="display:block; margin-top:4px; padding:3px 8px; border-radius:6px; background:#dcfce7; color:#166534; font-size:12px; font-weight:600;">☁ Same on this device and in the cloud</span>'
-                : sync === 'diff' ? '<span style="display:block; margin-top:4px; padding:3px 8px; border-radius:6px; background:#ffedd5; color:#9a3412; font-size:12px; font-weight:600;">⚠ Newer on this device than in the cloud</span>'
-                : '<span style="display:block; margin-top:4px; padding:3px 8px; border-radius:6px; background:#f1f5f9; color:#475569; font-size:12px; font-weight:600;">Device only, not in the cloud yet</span>';
-            const pill = isLatest ? '<span style="display:inline-block; margin:0 0 6px; padding:2px 9px; border-radius:999px; background:#166534; color:#fff; font-size:11px; font-weight:700; letter-spacing:.05em;">' + (isJust ? 'JUST SAVED' : 'LATEST SAVE') + '</span><br>' : '';
-            const kind = p.calcMode === 'couple' ? 'Joint Profile (You + Spouse)' : 'Individual Profile';
-            const title = p.name ? escHtml(p.name) : ('Unnamed scenario ' + (keys.length - i));
-            const isRenaming = renamingId === k;
-            const isDeleting = pendingDeleteId === k;
-            const cloudCopy = cloudAvailable() && (cloudOn() || !!syncMap[k]);
-            html += `
-                <div id="pm-${escHtml(k)}" style="background:${isLatest ? '#f0fdf4' : '#fff'}; padding:10px; border-radius:6px; margin-bottom:8px; border:${isLatest ? '2px solid #16a34a' : '1px solid #cbd5e1'};">
-                    <div style="margin-bottom:6px;">
-                        ${pill}${isRenaming
-                            ? `<input type="text" id="renameInput" maxlength="60" value="${escHtml(p.name || '')}" placeholder="Scenario name" style="width:100%; box-sizing:border-box; padding:8px; margin-bottom:6px;">`
-                            : `<strong>${title}</strong><br>`}
-                        <small style="color:#64748b;">${kind} | Saved: ${escHtml(p.timestamp || '')} | Net spend: $${escHtml(p.spendAmount)}/${freqShort(p.spendFrequency)} | Retire age: ${escHtml(p.targetAge)}</small>
-                        <br><small style="color:${p.savedExplicitly ? '#166534' : '#a16207'};">${p.savedExplicitly ? '✓ Saved by you' : 'Auto-saved draft'}${p.results ? ' | ' + escHtml(resultsLine(p.results)) : ''}</small>${syncHtml}
-                    </div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        ${isRenaming ? `
-                            <button type="button" style="${btn}" data-act="saveName" data-id="${escHtml(k)}">Save name</button>
-                            <button type="button" class="secondary" style="${btn}" data-act="cancelRename" data-id="${escHtml(k)}">Cancel</button>
-                        ` : isDeleting ? `
-                            ${cloudCopy ? `<button type="button" class="warn-btn" style="${btn}" data-act="confirmDelete" data-id="${escHtml(k)}">Delete on this device only</button>
-                            <button type="button" class="warn-btn" style="${btn}" data-act="confirmDeleteBoth" data-id="${escHtml(k)}">Delete on device and cloud</button>` : `<button type="button" class="warn-btn" style="${btn}" data-act="confirmDelete" data-id="${escHtml(k)}">Yes, delete permanently</button>`}
-                            <button type="button" class="secondary" style="${btn}" data-act="cancelDelete" data-id="${escHtml(k)}">Keep it</button>
-                        ` : `
-                            <button type="button" style="${btn}" data-act="load" data-id="${escHtml(k)}">Load</button>
-                            ${syncBtn}
-                            <button type="button" class="secondary" style="${btn}" data-act="rename" data-id="${escHtml(k)}">Rename</button>
-                            <button type="button" class="warn-btn" style="${btn}" data-act="delete" data-id="${escHtml(k)}">Delete</button>
-                        `}
-                    </div>
-                </div>`;
-        });
-        container.innerHTML = html;
-        if (justSavedId) { const jb = document.getElementById('pm-' + justSavedId); if (jb && jb.scrollIntoView) jb.scrollIntoView({ block: 'center' }); }
-        if (renamingId) { const el = document.getElementById('renameInput'); if (el) el.focus(); }
-    }
-
-    function showProfileManager() {
-        pendingDeleteId = null;
-        renamingId = null;
-        renderProfileManager();
-        showStep(5);
-    }
-
-    // One delegated handler keeps ids out of inline JS strings.
-    document.addEventListener('click', function (e) {
-        const b = e.target.closest && e.target.closest('#profileListContainer button[data-act]');
-        if (!b) return;
-        const id = b.getAttribute('data-id');
-        const act = b.getAttribute('data-act');
-        if (act === 'load') loadSpecificProfile(id);
-        else if (act === 'rename') { renamingId = id; pendingDeleteId = null; renderProfileManager(); }
-        else if (act === 'cancelRename') { renamingId = null; renderProfileManager(); }
-        else if (act === 'saveName') renameSpecificProfile(id);
-        else if (act === 'sync') {
-            const prof = getAllProfiles()[id];
-            if (!prof || !window.awrSyncPlan) return;
-            b.disabled = true;
-            window.awrSyncPlan(prof).then(function (r) {
-                if (r === 'ok') { showSaveBadge('Synced to the cloud'); }
-                else if (r === 'fail') { showSaveBadge('Could not sync. Check your connection and try again'); }
-                renderProfileManager();
-            });
-        }
-        else if (act === 'delete') { pendingDeleteId = id; renamingId = null; renderProfileManager(); }
-        else if (act === 'cancelDelete') { pendingDeleteId = null; renderProfileManager(); }
-        else if (act === 'confirmDelete') deleteSpecificProfile(id);
-        else if (act === 'confirmDeleteBoth') deleteScenarioEverywhere(id);
-    });
-
-    function renameSpecificProfile(id) {
-        const all = getAllProfiles();
-        if (!all[id]) return;
-        const input = document.getElementById('renameInput');
-        const name = input ? input.value.trim() : '';
-        all[id].name = name;
-        putAllProfiles(all);
-        if (cloudOn()) window.awrSyncPlan(all[id]);
-        // Keep the "currently loaded" copy and the form field in sync.
-        try {
-            const cur = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
-            if (cur && cur.id === id) {
-                cur.name = name;
-                localStorage.setItem('onrp_profile_v1', JSON.stringify(cur));
-                document.getElementById('profileName').value = name;
-            }
-        } catch (e) { /* ignore */ }
-        renamingId = null;
-        renderProfileManager();
-        showSaveBadge('Name saved!');
-    }
-
-    function loadSpecificProfile(id) {
-        const allProfiles = getAllProfiles();
-        if (allProfiles[id]) {
-            populateForm(allProfiles[id]);
-            localStorage.setItem('onrp_profile_v1', JSON.stringify(allProfiles[id]));
-            showSaveBadge("Loaded profile!");
-            showStep(1);
-        }
-    }
-
-    function deleteSpecificProfile(id) {
-        const allProfiles = getAllProfiles();
-        delete allProfiles[id];
-        putAllProfiles(allProfiles);
-        try { const sm = getSyncMap(); delete sm[id]; localStorage.setItem(SYNC_KEY, JSON.stringify(sm)); } catch (e) { /* ignore */ }
-        try {
-            const cur = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
-            if (cur && cur.id === id) {
-                localStorage.removeItem('onrp_profile_v1');
-                document.getElementById('profileName').value = '';
-            }
-        } catch (e) { localStorage.removeItem('onrp_profile_v1'); }
-        pendingDeleteId = null;
-        renderProfileManager();
-        showSaveBadge('Profile deleted');
-    }
-
-    // ---- Load scenario menu row: greyed out until something is saved on this device or in the cloud
-    function localScenarioCount() { return Object.keys(getAllProfiles()).length; }
-    function refreshLoadItem() {
-        const b = document.getElementById('menuLoad'); if (!b) return;
-        const set = function (ok) {
-            b.disabled = !ok; b.setAttribute('aria-disabled', ok ? 'false' : 'true'); b.style.opacity = ok ? '' : '.45';
-            const sm = b.querySelector('small'); if (sm) sm.textContent = ok ? 'Reopen a scenario you saved' : 'No saved scenarios yet';
-        };
-        if (localScenarioCount() > 0) { set(true); return; }
-        set(false);
-        if (cloudAvailable() && window.awrCloudCount) window.awrCloudCount().then(function (n) { if (n > 0 && localScenarioCount() === 0) set(true); });
-    }
-    // Nothing on this device but something in the cloud: ask for the passphrase first; opening a scenario then saves it here.
-    function openLoadScenario() {
-        closeMenu();
-        if (localScenarioCount() > 0 || !cloudAvailable() || !window.awrCloudRows) { showProfileManager(); return; }
-        window.awrCloudRows().then(function (rows) { if (rows === null) window.awrOpenCloud(); else showProfileManager(); });
-    }
-    function deleteScenarioEverywhere(id) {
-        if (!window.awrDeletePlan) { deleteSpecificProfile(id); return; }
-        window.awrDeletePlan(id).then(function (r) {
-            if (r === 'ok' || r === 'none') { deleteSpecificProfile(id); if (r === 'ok') showSaveBadge('Deleted on this device and in the cloud'); }
-            else if (r === 'locked') showSaveBadge('Unlock your cloud copies, then delete again');
-            else showSaveBadge('Could not reach the cloud. Nothing was deleted');
-        });
-    }

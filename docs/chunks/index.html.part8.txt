@@ -1,4 +1,4 @@
-[index.html lines 2500-2830; generated piece, edit index.html itself]
+[index.html lines 2503-2833; generated piece, edit index.html itself]
 
     function populateTaxRulesForm() {
         const r = getTaxRules();

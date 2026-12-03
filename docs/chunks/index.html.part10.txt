@@ -1,4 +1,4 @@
-[index.html lines 3246-3589; generated piece, edit index.html itself]
+[index.html lines 3250-3584; generated piece, edit index.html itself]
 
     function showStep(step) {
         if (step === 7) evOpen();
@@ -269,77 +269,68 @@
             lifeExpectancy: parseFloat(document.getElementById('lifeExpectancy').value) || 0,
             events: collectEvents(),
             recurringEvents: collectRecurringEvents(),
-            savedStep: currentStep
+            savedStep: currentStep,
+            balDates: BAL.dates, balFc: BAL.fc, balLog: BAL.log
         };
     }
 
-    function saveProfileProgress() {
-        const profile = getProfileData();
-        let allProfiles = JSON.parse(localStorage.getItem('onrp_profiles_v1') || '{}');
-        // A calculation refreshes the inputs but must not quietly demote a profile
-        // the user saved on purpose back to a "draft".
-        const prev = allProfiles[profile.id];
-        if (prev && prev.savedExplicitly) { profile.savedExplicitly = true; profile.explicitSavedMs = prev.explicitSavedMs; }
-        // A scenario saved on purpose changes only when you save it again: a calculation keeps the edits as a draft
-        // (so a reload does not lose them) but leaves the saved copy, its name and its results as they were.
-        if (prev && prev.savedExplicitly) {
-            profile.dirty = planSig(profile) !== planSig(prev);
-            localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
-            showSaveBadge("Draft auto-saved");
-            return;
+    // ---- Balance dates and forecast vs actual ----
+    // Every account balance carries the date it was last updated (typed in, or imported with the tracker's own date).
+    // Each plan run stores a forecast: the balance of every account 0..12 years after that day. When a balance is
+    // updated later, the new figure is compared with what the plan forecast for that date, the check is kept in a log,
+    // and the panel shows forecast vs actual plus the yearly return gap it implies. Recipe 20 in docs/common-edits.md.
+    // Saved with the scenario as balDates / balFc / balLog. Single-person plans only (household mode hides it).
+    const BAL_ACCTS = [
+        { id: 'currentRrsp', key: 'rrsp', label: 'RRSP / RRIF' },
+        { id: 'currentTfsa', key: 'tfsa', label: 'TFSA' },
+        { id: 'liraBalance', key: 'lira', label: 'LIRA / LIF' },
+        { id: 'fedDcBalance', key: 'bell', label: 'Federal employer pension' },
+        { id: 'currentNonReg', key: 'non', label: 'Non-registered' },
+        { id: 'ftqBalance', key: 'ftq', label: 'FTQ / Fonds de solidarité' }
+    ];
+    const BAL_STALE_DAYS = 365, BAL_YEARS = 12, BAL_MIN_T = 0.25;
+    let BAL = { dates: {}, fc: null, log: [] };
+    let balAsOf = null; // an import stamps its own as-of date instead of today
+
+    function balIso(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function balDays(a, b) { return Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 86400000); }
+    function balDateText(iso) { return iso; } // YYYY-MM-DD reads the same in English and French
+    function balMoney(v) { return '$' + Math.round(v).toLocaleString(); }
+    function balVal(id) { const el = document.getElementById(id); return el ? (parseFloat(el.value) || 0) : 0; }
+    function balOn() { return typeof hhIsCouple === 'function' ? !hhIsCouple() : true; }
+
+    function balLoad(p) {
+        BAL = { dates: Object.assign({}, (p && p.balDates) || {}), fc: (p && p.balFc) || null, log: ((p && p.balLog) || []).slice() };
+        setTimeout(balRender, 0);
+    }
+
+    function balForecastAt(key, iso) {
+        const fc = BAL.fc;
+        if (!fc || !fc.rows || !fc.rows.length) return null;
+        const ki = fc.keys.indexOf(key);
+        if (ki < 0) return null;
+        const t = balDays(fc.savedOn, iso) / 365.25;
+        if (t < BAL_MIN_T || t > fc.rows.length - 1) return null;
+        const i = Math.floor(t), f = t - i;
+        const a = fc.rows[i][ki], b = fc.rows[Math.min(i + 1, fc.rows.length - 1)][ki];
+        if (a === null || a === undefined) return null;
+        return { t: t, value: (b === null || b === undefined) ? a : a + (b - a) * f, base: fc.rows[0][ki] };
+    }
+
+    function balOnChange(id) {
+        if (!balOn()) return;
+        const a = BAL_ACCTS.find(x => x.id === id);
+        if (!a) return;
+        const iso = balAsOf || balIso();
+        const actual = balVal(id);
+        const f = balForecastAt(a.key, iso);
+        if (f && (f.value > 0 || actual > 0)) {
+            BAL.log = BAL.log.filter(e => !(e.key === a.key && e.date === iso));
+            BAL.log.push({ date: iso, key: a.key, actual: Math.round(actual), forecast: Math.round(f.value), t: Math.round(f.t * 100) / 100, base: Math.round(f.base || 0) });
+            BAL.log = BAL.log.slice(-30);
         }
-        localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
-        allProfiles[profile.id] = profile;
-        localStorage.setItem('onrp_profiles_v1', JSON.stringify(allProfiles));
-        showSaveBadge("Draft auto-saved");
+        BAL.dates[id] = iso;
+        balRender();
+        try { if (!balAsOf) saveProfileProgress(); } catch (e) { /* the date is kept with the next save */ }
     }
-
-    // ---- Save profile & results ------------------------------------------
-    // The headline figures of the last calculation, kept with the saved
-    // profile so scenarios can be compared in "Manage Saved Profiles".
-    function resultsSummary() {
-        if (!lastFinalRun) return null;
-        const mc = lastAuditMeta && lastAuditMeta.monteCarlo;
-        return {
-            savedAt: new Date().toISOString(),
-            model: lastExportProfile ? lastExportProfile.returnModel : null,
-            depletionAge: lastFinalRun.depletionAge,
-            finalPortfolio: Math.round(lastFinalRun.finalPortfolio || 0),
-            totalTaxesPaid: Math.round(lastFinalRun.totalTaxesPaid || 0),
-            taxAtDeath: Math.round((lastFinalRun.taxAtDeath && lastFinalRun.taxAtDeath.taxAtDeath) || 0),
-            mc: mc ? {
-                trials: mc.trials, successRate: mc.successRate, medianDepletionAge: mc.medianDepletionAge,
-                p10: Math.round(mc.p10Portfolio), p50: Math.round(mc.p50Portfolio), p90: Math.round(mc.p90Portfolio)
-            } : null
-        };
-    }
-    function resultsLine(r) {
-        if (!r) return '';
-        const money = n => '$' + Math.round(n).toLocaleString();
-        if (r.mc) return Math.round(r.mc.successRate * 100) + '% success (' + r.mc.trials + ' trials) · median ending ' + money(r.mc.p50);
-        return (r.depletionAge !== null && r.depletionAge !== undefined ? 'Funds run short at age ' + r.depletionAge : 'Funds last the whole plan') + ' · ending ' + money(r.finalPortfolio);
-    }
-
-    // ---- Save choice: when you are already working in a saved scenario, overwrite it or save a new one ----
-    const CUR_KEY = 'onrp_profile_v1';
-    function savedScenarioLabel() {
-        try {
-            const c = JSON.parse(localStorage.getItem(CUR_KEY) || 'null'), s = c && c.id && getAllProfiles()[c.id];
-            if (s && s.savedExplicitly) return s.name || 'this scenario';
-        } catch (e) { /* treated as not working in a saved scenario */ }
-        return null;
-    }
-    window.saveDetach = function (newName) {
-        document.getElementById('profileName').value = newName;
-        const rb = document.getElementById('resultsProfileName'); if (rb) rb.value = newName;
-        try { localStorage.removeItem(CUR_KEY); } catch (e) { /* ignore */ }
-        if (window.awrResetPlan) window.awrResetPlan();
-    };
-    // Inline dialog (window.confirm is unreliable on iPhone). cb(mode, newName): mode is 'overwrite', 'new' or null (cancel).
-    window.askSaveChoice = function (label, cb, defName) {
-        const old = document.getElementById('saveChoice'); if (old) old.remove();
-        const ov = document.createElement('div');
-        ov.id = 'saveChoice';
-        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;';
-        const card = document.createElement('div');
-        card.style.cssText = 'background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:90vh;overflow:auto;';
+    document.addEventListener('change', function (e) { if (e.target && BAL_ACCTS.some(a => a.id === e.target.id)) balOnChange(e.target.id); });

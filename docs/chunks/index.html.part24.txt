@@ -1,4 +1,103 @@
-[index.html lines 7423-7734; generated piece, edit index.html itself]
+[index.html lines 7494-7822; generated piece, edit index.html itself]
+    function oiTotal(list, r) {
+        let t = 0, n = 0;
+        if (r) for (let a = r.start; a <= r.end; a++) { const v = parseFloat(list[a]) || 0; if (v > 0) { t += v; n++; } }
+        return { total: t, years: n };
+    }
+    function oiSummary() {
+        if (!oiDeclared()) return '';
+        if (OI.on) return 'Year by year';
+        const v = parseFloat(document.getElementById('otherIncAmt').value) || 0;
+        return v > 0 ? oiMoney(v) + ' a year' : 'Not used';
+    }
+    function oiLoad(p) {   // called by populateFormRaw
+        const d = document.getElementById('otherIncDecl'); if (!d) return;
+        d.value = (p && p.otherIncOn) ? 'yes' : 'no';
+        document.getElementById('otherIncAmt').value = Math.max(0, parseFloat(p && p.otherIncAmt) || 0);
+        document.getElementById('otherIncBasis').value = (p && p.otherIncBasis === 'year') ? 'year' : 'today';
+        const list = oiClean(p && p.otherIncList);
+        OI = { on: !!(p && p.otherIncListOn) && Object.keys(list).length > 0, list: list };
+        oiDraft = null;
+        oiUi();
+    }
+    function oiUi(opened) {
+        const card = document.getElementById('otherIncCard'); if (!card) return;
+        const yes = oiDeclared();
+        card.style.display = yes ? '' : 'none';
+        if (yes && opened === true && typeof setCardCollapsed === 'function') setCardCollapsed(card, false);
+        document.getElementById('otherIncAmt').disabled = OI.on;
+        document.getElementById('oiLinkRow').style.display = OI.on ? 'none' : '';
+        document.getElementById('oiLockBox').hidden = !OI.on;
+        if (OI.on) {
+            const t = oiTotal(OI.list, oiRange());
+            document.getElementById('oiLockText').textContent = 'Your year-by-year list adds up to ' + oiMoney(t.total) + ' over ' + t.years + (t.years === 1 ? ' year.' : ' years.');
+        }
+        if (typeof refreshCollapsibleSummaries === 'function') refreshCollapsibleSummaries();
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    ['currentAge', 'targetAge', 'lifeExpectancy', 'alreadyRetired'].forEach(id => { const e = document.getElementById(id); if (e) { e.addEventListener('change', () => { if (OI.on) oiUi(); }); } });
+    function oiStop() {
+        OI.on = false; oiDraft = null; closeOi(); oiUi();
+        try { saveProfileProgress(); } catch (e) { /* ignore */ }
+    }
+    function buildOiSheet() {
+        let sh = document.getElementById('oiSheet'); if (sh) return sh;
+        sh = document.createElement('div'); sh.id = 'oiSheet';
+        sh.innerHTML = '<div class="bd" onclick="oiCancel()"></div><div class="sh" role="dialog" aria-modal="true">'
+            + '<h3>Other income, year by year</h3>'
+            + '<span class="oi-note" id="oiRangeNote"></span>'
+            + '<span class="oi-note">Enter what you expect to receive each year, before tax. Leave a year blank if you expect nothing. Work, rental and business income are taxed like any other income.</span>'
+            + '<span class="oi-note" id="oiBasisNote"></span>'
+            + '<label for="oiFillVal">Fill every year with the same amount (optional)</label>'
+            + '<div class="oi-btns"><input type="number" id="oiFillVal" min="0" step="any" inputmode="decimal" placeholder="Amount ($)" style="max-width:150px"><button type="button" class="secondary" onclick="oiFill()">Fill every year</button></div>'
+            + '<div class="oi-row oi-head"><span class="oi-a">Age</span><span class="oi-y">Year</span><span>Income expected ($)</span></div>'
+            + '<div id="oiList"></div>'
+            + '<div class="oi-tot"><span>Total over these years</span><b id="oiTotal">$0</b></div>'
+            + '<div class="oi-err" id="oiErr" hidden>Enter an amount for at least one year, or tap Cancel.</div>'
+            + '<div class="oi-btns"><button type="button" class="link-btn" id="oiStopBtn" onclick="oiStop()">Stop using the list</button></div>'
+            + '<div class="oi-save"><button type="button" class="secondary" onclick="oiCancel()">Cancel</button><button type="button" onclick="oiCommit()">Save for this scenario</button></div></div>';
+        document.body.appendChild(sh);
+        return sh;
+    }
+    function openOtherIncome() {
+        if (!oiDraft) oiDraft = Object.assign({}, OI.list);
+        const sh = buildOiSheet();
+        document.getElementById('oiErr').hidden = true;
+        document.getElementById('oiStopBtn').style.display = OI.on ? '' : 'none';
+        oiRender();
+        sh.classList.add('open');
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
+    function closeOi() { const sh = document.getElementById('oiSheet'); if (sh) sh.classList.remove('open'); }
+    function oiCancel() { oiDraft = null; closeOi(); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOi(); });
+    function oiFill() {
+        const v = parseFloat(document.getElementById('oiFillVal').value), r = oiRange();
+        if (!r || !isFinite(v) || v < 0) return;
+        for (let a = r.start; a <= r.end; a++) oiDraft[a] = v;
+        oiRender();
+    }
+    function oiRender() {
+        const r = oiRange(), list = document.getElementById('oiList'); list.innerHTML = '';
+        document.getElementById('oiRangeNote').textContent = r
+            ? 'Ages ' + r.start + ' to ' + r.end + ', from the ages you entered in Steps 1 and 3 (you are ' + r.cur + ' today). Change them there to change this list.'
+            : 'First enter your age today and the age you retire in Step 1, and the age to plan until in Step 3. The list is built from them.';
+        document.getElementById('oiBasisNote').textContent = document.getElementById('otherIncBasis').value === 'year'
+            ? 'Amounts are in the dollars of each year: they are not raised for inflation.'
+            : 'Amounts are in today\'s dollars: the plan raises them for inflation each year. You can change this on the card.';
+        if (!r) { oiUpdateTotal(); return; }
+        for (let a = r.start; a <= r.end; a++) {
+            const row = document.createElement('div'); row.className = 'oi-row';
+            const ag = document.createElement('span'); ag.className = 'oi-a'; ag.textContent = 'Age ' + a;
+            const yr = document.createElement('span'); yr.className = 'oi-y'; yr.textContent = String(r.year + (a - r.cur));
+            const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal';
+            inp.setAttribute('aria-label', 'Income expected at age ' + a);
+            const cur = parseFloat(oiDraft[a]); inp.value = cur > 0 ? cur : '';
+            inp.oninput = () => { oiDraft[a] = inp.value; oiUpdateTotal(); };
+            row.appendChild(ag); row.appendChild(yr); row.appendChild(inp); list.appendChild(row);
+        }
+        oiUpdateTotal();
+    }
     function oiUpdateTotal() {
         const t = oiTotal(oiDraft || {}, oiRange());
         document.getElementById('oiTotal').textContent = oiMoney(t.total);
@@ -229,85 +328,3 @@
         });
         return { errors, values, ignored };
     }
-    function loadAiFile(input) {
-        const file = input.files && input.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function () { document.getElementById('aiImportJson').value = String(reader.result || ''); previewAiImport(); };
-        reader.readAsText(file);
-        input.value = '';
-    }
-    function previewAiImport() {
-        const box = document.getElementById('aiImportPreview'), btn = document.getElementById('aiApplyBtn');
-        pendingAiImport = null; btn.hidden = true;
-        const raw = document.getElementById('aiImportJson').value.trim();
-        if (!raw) { box.innerHTML = '<div class="ai-msg bad">Paste the AI\'s answer first.</div>'; return; }
-        const txt = extractJsonObject(raw);
-        let obj = null;
-        try { obj = txt ? JSON.parse(txt) : null; } catch (e) { obj = null; }
-        if (!obj) { box.innerHTML = '<div class="ai-msg bad">I couldn\'t read that as JSON. Copy the whole code block the AI gave you, from the { to the }.</div>'; return; }
-        const check = validateAiImport(obj);
-        if (check.errors.length) { box.innerHTML = '<div class="ai-msg bad">Nothing was imported: ' + escHtml(check.errors.join('; ')) + '.</div>'; return; }
-        const keys = Object.keys(check.values);
-        if (!keys.length) { box.innerHTML = '<div class="ai-msg bad">The answer had no usable fields.</div>'; return; }
-        let h = '<div class="ai-msg">Tick what you want to apply. Your current value is shown for comparison.</div><div class="ai-table">';
-        AI_FIELDS.forEach(f => {
-            if (!(f.key in check.values)) return;
-            const cur = aiCurrent(f), inc = check.values[f.key];
-            h += '<label class="ai-row"><input type="checkbox" class="aiTick" data-key="' + f.key + '" checked><span class="ai-lbl">' + escHtml((window.QCRP_I18N && QCRP_I18N.lang === 'fr' && QCRP_I18N.aiFr[f.key]) ? QCRP_I18N.aiFr[f.key][0] : f.label) +
-                '</span><span class="ai-now">' + escHtml(aiFmt(f, cur)) + '</span><span class="ai-arrow">→</span><strong class="ai-new">' + escHtml(aiFmt(f, inc)) + '</strong></label>';
-        });
-        h += '</div>';
-        if (typeof obj.notes === 'string' && obj.notes.trim()) h += '<div class="ai-msg note">AI\'s notes: ' + escHtml(obj.notes.slice(0, 400)) + '</div>';
-        if (check.ignored.length) h += '<div class="ai-msg note">Ignored (not part of this calculator): ' + escHtml(check.ignored.slice(0, 12).join(', ')) + '</div>';
-        box.innerHTML = h;
-        pendingAiImport = check.values;
-        btn.hidden = false;
-    }
-    function applyAiImport() {
-        if (!pendingAiImport) { previewAiImport(); return; }
-        const box = document.getElementById('aiImportPreview');
-        const applied = [], skipped = [];
-        const ticks = {};
-        document.querySelectorAll('#aiImportPreview .aiTick').forEach(t => { ticks[t.dataset.key] = t.checked; });
-        AI_FIELDS.forEach(f => {   // calcMode is first in the list, so the spouse sections open before their fields are set
-            if (!(f.key in pendingAiImport) || !ticks[f.key]) return;
-            const el = document.getElementById(f.key);
-            if (!el) return;
-            if (EXP.on && (f.key === 'spendAmount' || f.key === 'spendFrequency')) { skipped.push(f.label); return; }
-            const v = pendingAiImport[f.key];
-            if (f.type === 'bool') el.checked = v; else el.value = v;
-            if (f.type !== 'bool' && String(el.value) !== String(v)) { skipped.push(f.label); return; }
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            applied.push(f.label);
-        });
-        refreshCollapsibleSummaries();
-        pendingAiImport = null;
-        document.getElementById('aiApplyBtn').hidden = true;
-        document.getElementById('aiImportJson').value = '';
-        box.innerHTML = applied.length
-            ? '<div class="ai-msg good">✓ Applied ' + applied.length + ' value' + (applied.length === 1 ? '' : 's') + '. Review them in step 2, adjust anything that\'s off, then calculate.' + (skipped.length ? ' Couldn\'t set: ' + escHtml(skipped.join(', ')) + '.' : '') + '</div>'
-            : '<div class="ai-msg bad">Nothing was ticked, so nothing changed.</div>';
-        showSaveBadge('✓ Personalized — review step 2');
-    }
-
-    function showAiCard() {
-        showStep(1);
-        const sc = document.getElementById('aiShortcut'); if (sc) sc.open = true;
-        setTimeout(function () { const c = document.getElementById('aiPersonalizeCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
-    }
-
-// ============================================================
-// ENCRYPTED CLIENT FILES
-// A profile (or all saved profiles) is encrypted in this browser with a
-// passphrase, using AES-256-GCM and a key derived with PBKDF2 (600,000
-// rounds of SHA-256). The passphrase is never stored or sent anywhere.
-// The resulting .onrp file can be emailed, stored in a drive or kept on a
-// phone: without the passphrase it is unreadable, and we cannot recover it.
-// ============================================================
-(function () {
-    'use strict';
-    var FILE_FORMAT = 'onrp-encrypted', BUNDLE_FORMAT = 'onrp-bundle', KDF_ITER = 600000;
-    var AAD = new TextEncoder().encode('onrp-encrypted:1');
-    var unlocked = null; // profiles read from the last opened file

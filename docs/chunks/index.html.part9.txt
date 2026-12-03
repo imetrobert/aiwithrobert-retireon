@@ -1,4 +1,4 @@
-[index.html lines 2831-3245; generated piece, edit index.html itself]
+[index.html lines 2834-3249; generated piece, edit index.html itself]
             const frac = (taxableIncome - r.fedBpaPhaseStart) / (r.fedBpaPhaseEnd - r.fedBpaPhaseStart);
             bpa = r.fedBpaFull - frac * (r.fedBpaFull - r.fedBpaReduced);
         }
@@ -189,6 +189,7 @@
         document.getElementById('spendAmount').value = p.spendAmount ?? 4000;
         updateSpendFrequencyLabel();
         expLoad(p);
+        balLoad(p);
         oiLoad(p);
         hsLoad(p);
 

@@ -1,4 +1,4 @@
-[index.html lines 930-1240; generated piece, edit index.html itself]
+[index.html lines 932-1243; generated piece, edit index.html itself]
 
             <div class="asset-row" id="dbCard">
                 <h4>Set-payout pension (DB, e.g. OMERS, HOOPP, OTPP)</h4>
@@ -261,6 +261,7 @@
                 <div class="step-head" style="margin:0;"><div class="eyebrow">Results</div><h2>Your retirement plan</h2></div>
                 <button type="button" class="save-btn" style="min-height:42px;padding:0 1rem;" onclick="showStep(3)">Test different returns</button>
             </div>
+            <div class="balBox" id="balBoxResults"></div>
             <div id="mcRunBanner"></div>
 
             <div id="hhTabs" class="seg" role="group" aria-label="Household view" hidden><button type="button" class="seg-btn active" data-v="house" onclick="hhShowView('house')">Household</button><button type="button" class="seg-btn" data-v="me" id="hhTabsMe" onclick="hhShowView('me')">You</button><button type="button" class="seg-btn" data-v="sp" id="hhTabsSp" onclick="hhShowView('sp')">Your spouse</button></div>
