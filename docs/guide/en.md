@@ -263,6 +263,24 @@ Choose **Me and my spouse** at the top of Step 1. You fill in your own form, the
 > **Not modelled**
 > CPP and employer-pension survivor benefits are not included. Treat the survivor years as cautious.
 
+# Keeping your balances up to date
+
+Under each account balance in Step 2 you see the date it was last updated. The date is set when you change the figure. A balance with no date, or one updated more than a year ago, is flagged in the "Balance check-up" box at the top of Step 2 and on the results page.
+
+Once a year, replace each balance with the real amount from your statement. Each time you press "Show my plan", the planner keeps a forecast of where every account should be. When you later type a real balance, the box shows **Forecast vs actual**: what the plan said, what you really have, and the difference. If you are ahead or behind, it also shows roughly how many points a year your real return differs from the return in Step 3. Treat that as a hint: one year of markets is noisy.
+
+If nothing changed, tap "My balances above are right today" to record the check. Press "Show my plan" again afterwards so the next forecast starts from your new balances. This works for one person; it is not available in "Me and my spouse" mode.
+
+# Lower spending after a losing year
+
+Under the everyday spending field you can tick **Lower spending after a losing year** and choose a percentage (10% by default). In the year after a year when your investments lost money, the plan lowers your everyday spending by that percentage. It goes back to normal when a year is not a loss. The first year of the plan is never cut.
+
+If you use the expense list, each expense gets a **Lean** box: what you would spend on it in a lean year. The planner adds them up and shows an amber warning until the lean total fits the lowered spending. "Cut every expense by 10%" fills the boxes for you.
+
+Each Life event also gets a box **Skip it if that year is a lean year** while this option is on. A ticked event is dropped in a lean year. The money it frees counts toward the cut first, so your everyday spending drops only by what is still missing, or not at all. The results page lists the skipped events as money not spent, and the year card shows "Skipped (lean year)".
+
+This is not available in "Me and my spouse" mode.
+
 # Life events
 eyebrow: MENU
 side: events.png

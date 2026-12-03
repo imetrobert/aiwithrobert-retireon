@@ -23,7 +23,7 @@ If something breaks (red check, wrong result, no access): `docs/if-something-bre
 - `index.html` = the planner (forms, tax, results). Almost every minor feature goes here.
 - `account.js` = sign-in gate, menu rows, encrypted cloud copies. `account.js` must stay identical in all three planners; touch it only for sign-in or save/load.
 - `statements.js` = reads a government statement PDF on the device. No network calls. Fake sample PDFs only in `tests/fixtures/`.
-- Optional features (household mode, pension splitting, spousal rollover, expense list, other income, compare/stress tools, Monte Carlo banner and "Judge the plan by", home sale, balance dates and forecast vs actual, language start, gate test, tax check) are described, with their tests, in `docs/feature-notes.md`. Run the matching `scripts/test_*.py` after touching one.
+- Optional features (household mode, pension splitting, spousal rollover, expense list, other income, compare/stress tools, Monte Carlo banner and "Judge the plan by", home sale, balance dates and forecast vs actual, lower spending after a losing year, language start, gate test, tax check) are described, with their tests, in `docs/feature-notes.md`. Run the matching `scripts/test_*.py` after touching one.
 - `guide.pdf` is BUILT from `docs/guide/*.md` by the Build guide workflow: edit the .md, never the PDF.
 
 ## Words to keep the same everywhere
