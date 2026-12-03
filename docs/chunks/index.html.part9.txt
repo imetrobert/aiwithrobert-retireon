@@ -1,4 +1,4 @@
-[index.html lines 2688-3089; generated piece, edit index.html itself]
+[index.html lines 2695-3056; generated piece, edit index.html itself]
     function oneTapRulesRender() {
         const box = document.getElementById('oneTapRules');
         if (!box) return;
@@ -358,46 +358,6 @@
         expLoad(p);
         balLoad(p);
         leanLoad(p);
+        document.getElementById('careCostAnnual').value = p.careCostAnnual > 0 ? p.careCostAnnual : '';
         oiLoad(p);
         hsLoad(p);
-
-        document.getElementById('currentRrsp').value = p.currentRrsp ?? 250000;
-        document.getElementById('contribRrsp').value = p.contribRrsp ?? 5000;
-        document.getElementById('currentTfsa').value = p.currentTfsa ?? 70000;
-        document.getElementById('contribTfsa').value = p.contribTfsa ?? 7000;
-        document.getElementById('liraJurisdiction').value = p.liraJurisdiction ?? 'ontario';
-        document.getElementById('liraBalance').value = p.liraBalance ?? 0;
-        document.getElementById('contribLira').value = p.contribLira ?? 0;
-        document.getElementById('fedDcBalance').value = p.fedDcBalance ?? 0;
-        document.getElementById('contribFedDc').value = p.contribFedDc ?? 0;
-        document.getElementById('lifMaxPct').value = p.lifMaxPct ?? '';
-        document.getElementById('rlifUnlockEnabled').checked = p.rlifUnlockEnabled ?? false;
-        document.getElementById('rlifUnlockAge').value = p.rlifUnlockAgeEntered ?? p.rlifUnlockAge ?? 65;
-        document.getElementById('rlifUnlockPct').value = p.rlifUnlockPct ?? 50;
-        document.getElementById('ftqBalance').value = p.ftqBalance ?? 0;
-        document.getElementById('contribFtq').value = p.contribFtq ?? 0;
-        document.getElementById('currentNonReg').value = p.currentNonReg ?? 40000;
-        document.getElementById('contribNonReg').value = p.contribNonReg ?? 0;
-        document.getElementById('nonRegCapitalGainsPct').value = p.nonRegCapitalGainsPct ?? 40;
-        document.getElementById('nonRegYieldPct').value = p.nonRegYieldPct ?? 2;
-        document.getElementById('taxFundingOrder').value = p.taxFundingOrder || 'nonreg';
-        document.getElementById('livesAlone').value = p.livesAlone || 'yes';
-        document.getElementById('tfsaMaxMode').value = p.tfsaMaxMode || 'off';
-        document.getElementById('tfsaClawbackGuard').value = p.tfsaClawbackGuard || 'on';
-        document.getElementById('tfsaSkipLossYears').value = p.tfsaSkipLossYears || 'off';
-        document.getElementById('tfsaRoomNow').value = p.tfsaRoomNow ?? 0;
-        document.getElementById('cgMethod').value = p.cgMethod || 'fixed';
-        document.getElementById('inflationMode').value = p.inflationMode || 'none';
-        document.getElementById('inflationPct').value = p.inflationPct ?? 2.5;
-        document.getElementById('returnBasis').value = p.returnBasis || 'nominal';
-        document.getElementById('showRealDollars').value = p.showRealDollars ? 'today' : 'future';
-        document.getElementById('dbIndexPct').value = p.dbIndexPct ?? 50;
-        document.getElementById('ownPensionAnnual').value = p.ownPensionAnnual ?? 0;
-        document.getElementById('ownPensionStartAge').value = p.ownPensionStartAge ?? 60;
-        document.getElementById('ownPensionIndexPct').value = p.ownPensionIndexPct ?? 50;
-        (function(){ const d=(p.fedDcBalance||0)>0||(p.contribFedDc||0)>0, b=(p.ownPensionAnnual||0)>0; document.getElementById('pensionType').value = d&&b?'both':d?'dc':b?'db':'none'; syncPensionType(); })();
-        toggleInflationFields();
-        setTimeout(updateEventFutureHints, 0);
-        document.getElementById('extraRegAmt').value = p.extraRegAmt ?? 0;
-        document.getElementById('extraRegStartAge').value = p.extraRegStartAge || '';
-        document.getElementById('extraRegEndAge').value = p.extraRegEndAge || '';

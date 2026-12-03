@@ -1,4 +1,49 @@
-[index.html lines 3474-3798; generated piece, edit index.html itself]
+[index.html lines 3437-3757; generated piece, edit index.html itself]
+
+    // Run fn with a fixed random stream so the same inputs always give the same result (and different
+    // scenarios face the same random markets). Restores the real random source afterwards.
+    let mcSeedShift = 0, mcRerunN = 0;   // bumped by the Re-run another scenario button; both reset by Show my plan
+    function withRepeatableRandom(enabled, fn) {
+        if (!enabled) return fn();
+        const saved = Math.random;
+        let a = (0x2F6B1D + mcSeedShift * 0x9E3779B1) | 0;
+        Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+        try { return fn(); } finally { Math.random = saved; }
+    }
+
+    function editProfile() { showStep(1); }
+
+    // Number from a field; only a blank/invalid entry falls back to the default, so a typed 0 stays 0.
+    function numOr(id, fallback) { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? fallback : v; }
+
+    function getFormProfile() {
+        // Reuse the id of whatever profile is currently loaded so repeated
+        // "Save" clicks while working through the wizard update the SAME
+        // archived entry instead of creating a pile of partial in-progress
+        // saves. A new id is only minted the first time this browser saves,
+        // or after "New Scenario" is used to intentionally start a fresh one.
+        let existingId = null;
+        try {
+            const existing = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
+            if (existing && existing.id) existingId = existing.id;
+        } catch (e) { /* fall through to minting a new id */ }
+
+        return {
+            id: existingId || ('Profile_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+            timestamp: new Date().toLocaleString(),
+            timestampMs: Date.now(),
+            name: (document.getElementById('profileName').value || '').trim(),
+            calcMode: document.getElementById('calcMode').value,
+            currentAge: parseFloat(document.getElementById('currentAge').value) || 0,
+            alreadyRetired: document.getElementById('alreadyRetired').checked,
+            targetAge: document.getElementById('alreadyRetired').checked ? (parseFloat(document.getElementById('currentAge').value) || 0) : (parseFloat(document.getElementById('targetAge').value) || 0),
+            spouseAge: parseFloat(document.getElementById('spouseAge').value) || 0,
+            spendFrequency: document.getElementById('spendFrequency').value,
+            spendAmount: expState().on ? expSpend(EXP.items, EXP.freq) : (parseFloat(document.getElementById('spendAmount').value) || 0),
+            otherIncOn: oiDeclared(), otherIncAmt: Math.max(0, parseFloat(document.getElementById('otherIncAmt').value) || 0), otherIncBasis: document.getElementById('otherIncBasis').value,
+            otherIncListOn: OI.on, otherIncList: Object.assign({}, OI.list),
+            ...hsProfile(),
+            expenseOn: expState().on, expenseFreq: EXP.freq, expenseItems: EXP.items.map(i => ({ name: i.name, amount: i.amount, freq: i.freq, pct: (i.pct === undefined ? null : i.pct), lean: (i.lean === undefined ? null : i.lean) })),
 
             currentRrsp: parseFloat(document.getElementById('currentRrsp').value) || 0,
             contribRrsp: parseFloat(document.getElementById('contribRrsp').value) || 0,
@@ -75,6 +120,7 @@
             recurringEvents: collectRecurringEvents(),
             savedStep: currentStep,
             balDates: BAL.dates, balFc: BAL.fc, balLog: BAL.log,
+            careCostAnnual: Math.max(0, parseFloat(document.getElementById('careCostAnnual').value) || 0),
             leanOn: (document.getElementById('leanOn') && document.getElementById('leanOn').checked) ? 'on' : 'off', leanPct: leanPctNow() || 10
         };
     }
@@ -274,53 +320,3 @@
         localStorage.setItem('onrp_profiles_v1', JSON.stringify(allProfiles));
         showSaveBadge("Draft auto-saved");
     }
-
-    // ---- Save profile & results ------------------------------------------
-    // The headline figures of the last calculation, kept with the saved
-    // profile so scenarios can be compared in "Manage Saved Profiles".
-    function resultsSummary() {
-        if (!lastFinalRun) return null;
-        const mc = lastAuditMeta && lastAuditMeta.monteCarlo;
-        return {
-            savedAt: new Date().toISOString(),
-            model: lastExportProfile ? lastExportProfile.returnModel : null,
-            depletionAge: lastFinalRun.depletionAge,
-            finalPortfolio: Math.round(lastFinalRun.finalPortfolio || 0),
-            totalTaxesPaid: Math.round(lastFinalRun.totalTaxesPaid || 0),
-            taxAtDeath: Math.round((lastFinalRun.taxAtDeath && lastFinalRun.taxAtDeath.taxAtDeath) || 0),
-            mc: mc ? {
-                trials: mc.trials, successRate: mc.successRate, medianDepletionAge: mc.medianDepletionAge,
-                p10: Math.round(mc.p10Portfolio), p50: Math.round(mc.p50Portfolio), p90: Math.round(mc.p90Portfolio)
-            } : null
-        };
-    }
-    function resultsLine(r) {
-        if (!r) return '';
-        const money = n => '$' + Math.round(n).toLocaleString();
-        if (r.mc) return Math.round(r.mc.successRate * 100) + '% success (' + r.mc.trials + ' trials) · median ending ' + money(r.mc.p50);
-        return (r.depletionAge !== null && r.depletionAge !== undefined ? 'Funds run short at age ' + r.depletionAge : 'Funds last the whole plan') + ' · ending ' + money(r.finalPortfolio);
-    }
-
-    // ---- Save choice: when you are already working in a saved scenario, overwrite it or save a new one ----
-    const CUR_KEY = 'onrp_profile_v1';
-    function savedScenarioLabel() {
-        try {
-            const c = JSON.parse(localStorage.getItem(CUR_KEY) || 'null'), s = c && c.id && getAllProfiles()[c.id];
-            if (s && s.savedExplicitly) return s.name || 'this scenario';
-        } catch (e) { /* treated as not working in a saved scenario */ }
-        return null;
-    }
-    window.saveDetach = function (newName) {
-        document.getElementById('profileName').value = newName;
-        const rb = document.getElementById('resultsProfileName'); if (rb) rb.value = newName;
-        try { localStorage.removeItem(CUR_KEY); } catch (e) { /* ignore */ }
-        if (window.awrResetPlan) window.awrResetPlan();
-    };
-    // Inline dialog (window.confirm is unreliable on iPhone). cb(mode, newName): mode is 'overwrite', 'new' or null (cancel).
-    window.askSaveChoice = function (label, cb, defName) {
-        const old = document.getElementById('saveChoice'); if (old) old.remove();
-        const ov = document.createElement('div');
-        ov.id = 'saveChoice';
-        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;';
-        const card = document.createElement('div');
-        card.style.cssText = 'background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:90vh;overflow:auto;';

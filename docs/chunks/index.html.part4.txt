@@ -1,4 +1,18 @@
-[index.html lines 892-1197; generated piece, edit index.html itself]
+[index.html lines 885-1191; generated piece, edit index.html itself]
+
+            <div class="asset-row" style="display:none">
+                <h4>FTQ fund (taxed as income)</h4>
+                <div class="row">
+                    <div>
+                        <label>Balance today</label>
+                        <input type="number" id="ftqBalance" value="0" step="5000">
+                    </div>
+                    <div>
+                        <label>Added each year until you retire</label>
+                        <input type="number" id="contribFtq" value="0" step="500">
+                    </div>
+                </div>
+            </div>
 
             <div class="asset-row">
                 <h4>Non-registered savings</h4>
@@ -291,17 +305,4 @@
                 </label>
                 <span class="note-text">With this on, the same inputs always give the same Monte Carlo result, and different scenarios face identical random markets — so a change in the result comes from your inputs, not from luck. The single-path table below is stable too.</span>
                 <span class="note-text">Now runs 300 independent random simulations and reports the % that never ran out of money, plus the range of ending portfolio outcomes — instead of showing one random path as if it were a forecast.</span>
-            </div>
-
-            <div id="mcImportHint" hidden></div>
-
-            <div id="customConfigBox" class="sim-sub-config">
-                <label for="customSeqType">Which stress test?</label>
-                <select id="customSeqType">
-                    <option value="bear_early">Early Retirement Bear Shock (-10%, -5%, 2% then steady recovery)</option>
-                    <option value="bull_early">Early Boom Followed by Later Correction</option>
-                    <option value="stagnant">Stagflation Decade (Low 1.5% returns for first 10 yrs)</option>
-                </select>
-                <label for="customFallbackReturn" style="margin-top:8px;">Yearly return after the stress period (%)</label>
-                <input type="number" id="customFallbackReturn" value="4.5" step="0.5">
             </div>

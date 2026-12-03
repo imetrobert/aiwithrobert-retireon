@@ -1,4 +1,4 @@
-[index.html lines 7982-8320; generated piece, edit index.html itself]
+[index.html lines 8013-8351; generated piece, edit index.html itself]
     function aiCurrent(f) {
         const el = document.getElementById(f.key);
         if (!el) return null;

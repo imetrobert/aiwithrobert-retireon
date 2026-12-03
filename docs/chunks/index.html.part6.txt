@@ -1,4 +1,17 @@
-[index.html lines 1481-1883; generated piece, edit index.html itself]
+[index.html lines 1475-1890; generated piece, edit index.html itself]
+
+            <div class="tax-rules-box">
+                <h4>Ontario Senior Credits (age 65+)</h4>
+                <div class="row">
+                    <div><label>Age amount:</label><input type="number" id="ruleOnAgeAmt" step="1"></div>
+                    <div><label>Pension income amount (max):</label><input type="number" id="ruleOnRetAmt" step="1"></div>
+                </div>
+                <div class="row">
+                    <div><label>Age amount reduction threshold (your own net income):</label><input type="number" id="ruleOnSeniorThreshold" step="1"></div>
+                    <div><label>Reduction rate:</label><input type="number" id="ruleOnSeniorRate" step="0.0001"></div>
+                </div>
+                <span class="note-text">The age amount is reduced by this rate on income above the threshold. Each credit is multiplied by the Ontario credit rate above. In a couple, each spouse is tested on their own half of the household income.</span>
+            </div>
 
             <div class="tax-rules-box">
                 <h4>Ontario Surtax and Tax Reduction</h4>

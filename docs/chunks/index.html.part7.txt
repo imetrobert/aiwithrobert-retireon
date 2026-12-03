@@ -1,4 +1,4 @@
-[index.html lines 1884-2300; generated piece, edit index.html itself]
+[index.html lines 1891-2307; generated piece, edit index.html itself]
 
             <h3 class="section-title" style="margin-top:1.5rem;">🔁 Recurring events — repeat every year</h3>
             <div class="verify-banner" style="background:#fefce8; border-color:#fde68a; color:#713f12;">

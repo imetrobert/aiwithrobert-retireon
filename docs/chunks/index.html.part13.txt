@@ -1,4 +1,58 @@
-[index.html lines 4164-4562; generated piece, edit index.html itself]
+[index.html lines 4119-4539; generated piece, edit index.html itself]
+
+    function loadSpecificProfile(id) {
+        const allProfiles = getAllProfiles();
+        if (allProfiles[id]) {
+            populateForm(allProfiles[id]);
+            localStorage.setItem('onrp_profile_v1', JSON.stringify(allProfiles[id]));
+            showSaveBadge("Loaded profile!");
+            showStep(1);
+        }
+    }
+
+    function deleteSpecificProfile(id) {
+        const allProfiles = getAllProfiles();
+        delete allProfiles[id];
+        putAllProfiles(allProfiles);
+        try { const sm = getSyncMap(); delete sm[id]; localStorage.setItem(SYNC_KEY, JSON.stringify(sm)); } catch (e) { /* ignore */ }
+        try {
+            const cur = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
+            if (cur && cur.id === id) {
+                localStorage.removeItem('onrp_profile_v1');
+                document.getElementById('profileName').value = '';
+            }
+        } catch (e) { localStorage.removeItem('onrp_profile_v1'); }
+        pendingDeleteId = null;
+        renderProfileManager();
+        showSaveBadge('Profile deleted');
+    }
+
+    // ---- Load scenario menu row: greyed out until something is saved on this device or in the cloud
+    function localScenarioCount() { return Object.keys(getAllProfiles()).length; }
+    function refreshLoadItem() {
+        const b = document.getElementById('menuLoad'); if (!b) return;
+        const set = function (ok) {
+            b.disabled = !ok; b.setAttribute('aria-disabled', ok ? 'false' : 'true'); b.style.opacity = ok ? '' : '.45';
+            const sm = b.querySelector('small'); if (sm) sm.textContent = ok ? 'Reopen a scenario you saved' : 'No saved scenarios yet';
+        };
+        if (localScenarioCount() > 0) { set(true); return; }
+        set(false);
+        if (cloudAvailable() && window.awrCloudCount) window.awrCloudCount().then(function (n) { if (n > 0 && localScenarioCount() === 0) set(true); });
+    }
+    // Nothing on this device but something in the cloud: ask for the passphrase first; opening a scenario then saves it here.
+    function openLoadScenario() {
+        closeMenu();
+        if (localScenarioCount() > 0 || !cloudAvailable() || !window.awrCloudRows) { showProfileManager(); return; }
+        window.awrCloudRows().then(function (rows) { if (rows === null) window.awrOpenCloud(); else showProfileManager(); });
+    }
+    function deleteScenarioEverywhere(id) {
+        if (!window.awrDeletePlan) { deleteSpecificProfile(id); return; }
+        window.awrDeletePlan(id).then(function (r) {
+            if (r === 'ok' || r === 'none') { deleteSpecificProfile(id); if (r === 'ok') showSaveBadge('Deleted on this device and in the cloud'); }
+            else if (r === 'locked') showSaveBadge('Unlock your cloud copies, then delete again');
+            else showSaveBadge('Could not reach the cloud. Nothing was deleted');
+        });
+    }
 
     function startNewScenario() {
         if (!confirm('Start a new blank scenario? Anything unsaved in the current form will be lost — already-saved scenarios stay in "Manage Saved Profiles".')) return;
@@ -366,35 +420,3 @@
             return o;
         });
     }
-
-    // ---- Guaranteed Income Supplement (2026-12-01). Tax-free, paid from 65 with OAS, based on LAST year's income
-    // without OAS. The basic part falls by 50% of income (single) or 25% of the couple's combined income (each, when
-    // both get OAS); the top-up part falls by 25% of income above $2,000 (single) or 12.5% of combined income above
-    // $4,000 (each). With the October-December 2026 amounts this reproduces canada.ca's income cut-offs within ~$30.
-    // Not estimated: a spouse who gets no OAS or the Allowance, household mode, residence under 10 years.
-    function gisAnnual(incomeExOas, cat, rules, idx) {
-        const single = cat === 'single';
-        const max = (single ? rules.gisSingleMaxMonthly : rules.gisCoupleMaxMonthly) * 12 * idx;
-        const topCut = (single ? rules.gisSingleTopupCutoff : rules.gisCoupleTopupCutoff) * idx;
-        const topFree = (single ? 2000 : 4000) * idx, topRate = single ? 0.25 : 0.125, baseRate = single ? 0.5 : 0.25;
-        if (!(max > 0)) return 0;
-        const top = Math.max(0, topRate * (topCut - topFree)), base = Math.max(0, max - top), inc = Math.max(0, incomeExOas);
-        return Math.max(0, base - baseRate * inc) + Math.max(0, top - topRate * Math.max(0, inc - topFree));
-    }
-    // Ontario GAINS: up to gainsMaxMonthly per person, reduced by 25% of private income (single) or 12.5% of the
-    // couple's combined private income (each). Matches ontario.ca: $90 single ends at $4,320, couple at $8,640.
-    function gainsAnnual(incomeExOas, cat, rules, idx) {
-        const max = (rules.gainsMaxMonthly || 0) * 12 * idx;
-        return Math.max(0, max - (cat === 'single' ? 0.25 : 0.125) * Math.max(0, incomeExOas));
-    }
-    function runSimulation(p, cppAge, oasAge, taxRulesBase, wantPurposes) {
-        const currentYear = new Date().getFullYear();
-        const yearsToRet = Math.max(0, p.targetAge - p.currentAge);
-        const retDuration = Math.max(0, p.lifeExpectancy - p.targetAge);
-        const inflOn = (p.inflationMode || 'none') !== 'none';
-        const idxAtAge = (age) => inflationIndex(p, Math.max(0, age - p.currentAge), taxRulesBase);
-        const infRateAtAge = (age) => inflationRateForYear(p, Math.max(1, age - p.currentAge), taxRulesBase);
-        const realBasis = inflOn && p.returnBasis === 'real';
-        let preRate = p.returnPre / 100;
-        if (realBasis) preRate = (1 + preRate) * (yearsToRet > 0 ? Math.pow(inflationIndex(p, yearsToRet, taxRulesBase), 1 / yearsToRet) : (1 + inflationRateForYear(p, 1, taxRulesBase))) - 1;
-        const periodsPerYear = getPeriodsPerYear(p);

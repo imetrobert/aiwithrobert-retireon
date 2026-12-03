@@ -1,4 +1,4 @@
-[index.html lines 8321-8575; generated piece, edit index.html itself]
+[index.html lines 8352-8606; generated piece, edit index.html itself]
     function finish(box, html) {
         box.innerHTML = html;
         if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();

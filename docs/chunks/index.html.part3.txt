@@ -1,4 +1,4 @@
-[index.html lines 599-891; generated piece, edit index.html itself]
+[index.html lines 599-884; generated piece, edit index.html itself]
 
 <nav class="stepper" id="stepper" aria-label="Plan steps">
     <div class="stepper-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -147,6 +147,13 @@
                 </div>
             </div>
 
+            <div class="asset-row" id="careCostBox">
+                <h4>🩺 Health and care costs (optional)</h4>
+                <label for="careCostAnnual">Expected care and medical costs per year, from age 70 (today's dollars)</label>
+                <input type="number" id="careCostAnnual" inputmode="decimal" min="0" step="500" placeholder="0">
+                <span class="note-text">Optional. Attendant care, hearing aids, mobility devices and other eligible medical costs. Used only to work out the tax credit you can claim, shown on the results page; it is not added to your spending.</span>
+            </div>
+
             <div class="asset-row">
                 <h4>📈 Inflation — keep your purchasing power</h4>
                 <span class="note-text">Enter your spending above in <strong>today's dollars</strong>. Each year it is raised by inflation so you can keep buying the same things. Tax brackets and credits, CPP and OAS are indexed too. No agency publishes a reliable 50-year forecast; the best official ones are the CPP/CPP actuaries' 75-year assumption and the Bank of Canada target, both 2.0%.</span>
@@ -275,20 +282,6 @@
                             </div>
                         </div>
                         <span class="note-text">Must be at or after your retirement age above (this tool only simulates year-by-year from retirement onward — if you enter an age before that, the transfer is applied at your first retirement year instead). One trade-off worth knowing: LIF/RLIF income always qualifies for the $2,000 pension income tax credit regardless of age, but once unlocked into a regular RRIF it only qualifies once you turn 65 — the schedule below reflects this.</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="asset-row" style="display:none">
-                <h4>FTQ fund (taxed as income)</h4>
-                <div class="row">
-                    <div>
-                        <label>Balance today</label>
-                        <input type="number" id="ftqBalance" value="0" step="5000">
-                    </div>
-                    <div>
-                        <label>Added each year until you retire</label>
-                        <input type="number" id="contribFtq" value="0" step="500">
                     </div>
                 </div>
             </div>

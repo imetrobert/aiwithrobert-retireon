@@ -1,4 +1,36 @@
-[index.html lines 4563-4905; generated piece, edit index.html itself]
+[index.html lines 4540-4876; generated piece, edit index.html itself]
+
+    // ---- Guaranteed Income Supplement (2026-12-01). Tax-free, paid from 65 with OAS, based on LAST year's income
+    // without OAS. The basic part falls by 50% of income (single) or 25% of the couple's combined income (each, when
+    // both get OAS); the top-up part falls by 25% of income above $2,000 (single) or 12.5% of combined income above
+    // $4,000 (each). With the October-December 2026 amounts this reproduces canada.ca's income cut-offs within ~$30.
+    // Not estimated: a spouse who gets no OAS or the Allowance, household mode, residence under 10 years.
+    function gisAnnual(incomeExOas, cat, rules, idx) {
+        const single = cat === 'single';
+        const max = (single ? rules.gisSingleMaxMonthly : rules.gisCoupleMaxMonthly) * 12 * idx;
+        const topCut = (single ? rules.gisSingleTopupCutoff : rules.gisCoupleTopupCutoff) * idx;
+        const topFree = (single ? 2000 : 4000) * idx, topRate = single ? 0.25 : 0.125, baseRate = single ? 0.5 : 0.25;
+        if (!(max > 0)) return 0;
+        const top = Math.max(0, topRate * (topCut - topFree)), base = Math.max(0, max - top), inc = Math.max(0, incomeExOas);
+        return Math.max(0, base - baseRate * inc) + Math.max(0, top - topRate * Math.max(0, inc - topFree));
+    }
+    // Ontario GAINS: up to gainsMaxMonthly per person, reduced by 25% of private income (single) or 12.5% of the
+    // couple's combined private income (each). Matches ontario.ca: $90 single ends at $4,320, couple at $8,640.
+    function gainsAnnual(incomeExOas, cat, rules, idx) {
+        const max = (rules.gainsMaxMonthly || 0) * 12 * idx;
+        return Math.max(0, max - (cat === 'single' ? 0.25 : 0.125) * Math.max(0, incomeExOas));
+    }
+    function runSimulation(p, cppAge, oasAge, taxRulesBase, wantPurposes) {
+        const currentYear = new Date().getFullYear();
+        const yearsToRet = Math.max(0, p.targetAge - p.currentAge);
+        const retDuration = Math.max(0, p.lifeExpectancy - p.targetAge);
+        const inflOn = (p.inflationMode || 'none') !== 'none';
+        const idxAtAge = (age) => inflationIndex(p, Math.max(0, age - p.currentAge), taxRulesBase);
+        const infRateAtAge = (age) => inflationRateForYear(p, Math.max(1, age - p.currentAge), taxRulesBase);
+        const realBasis = inflOn && p.returnBasis === 'real';
+        let preRate = p.returnPre / 100;
+        if (realBasis) preRate = (1 + preRate) * (yearsToRet > 0 ? Math.pow(inflationIndex(p, yearsToRet, taxRulesBase), 1 / yearsToRet) : (1 + inflationRateForYear(p, 1, taxRulesBase))) - 1;
+        const periodsPerYear = getPeriodsPerYear(p);
 
         const rrspFuture = growAsset(p.currentRrsp, p.contribRrsp, yearsToRet, preRate);
         const tfsaFuture = growAsset(p.currentTfsa, p.contribTfsa, yearsToRet, preRate);
@@ -304,41 +336,3 @@
             let liraDraw = Math.min(liraCap, Math.max(forcedLira, remainingAfterRlif));
             const liraNeedBase = Math.min(liraCap, remainingAfterRlif); // purposes only
             let remainingTaxableNeeded2 = Math.max(0, remainingAfterRlif - liraDraw);
-
-            // Extra registered withdrawals ("melt-down"): pull more out of the
-            // RRSP, then the unlocked RLIF pool, then the LIF (within its cap)
-            // while living, to avoid the ~50% tax on those balances at death.
-            // The extra cash replaces non-registered withdrawals that would
-            // otherwise be needed; any real surplus is reinvested (TFSA room
-            // first, then non-registered) by the existing surplus logic.
-            let extraRegThisYear = 0;
-            let meltR = 0, meltU = 0, meltL = 0; // purposes only: the melt-down split by account
-            if ((p.extraRegAmt || 0) > 0) {
-                const xStart = p.extraRegStartAge > 0 ? p.extraRegStartAge : p.targetAge;
-                const xEnd = p.extraRegEndAge > 0 ? p.extraRegEndAge : 200;
-                if (currentAgeSim >= xStart && currentAgeSim <= xEnd) {
-                    const xAmt = p.extraRegAmt * idxY;
-                    let left = xAmt;
-                    const xR = Math.min(left, Math.max(0, simRrsp - rrspDraw)); rrspDraw += xR; left -= xR;
-                    const xU = Math.min(left, Math.max(0, simRlifUnlocked - rlifUnlockedDraw)); rlifUnlockedDraw += xU; left -= xU;
-                    const xL = Math.min(left, Math.max(0, liraCap - liraDraw)); liraDraw += xL; left -= xL;
-                    extraRegThisYear = xAmt - left;
-                    meltR = xR; meltU = xU; meltL = xL;
-                    remainingTaxableNeeded2 = Math.max(0, remainingTaxableNeeded2 - extraRegThisYear);
-                }
-            }
-
-            // Non-reg draws are a CASH need, not a taxable-income need — you
-            // receive $1 of spendable cash for every $1 withdrawn; only the
-            // gain portion (cgRatio of it) is taxable. Draw dollar-for-dollar
-            // against the remaining cash gap rather than dividing by cgRatio
-            // (dividing was solving for the wrong target — it was sizing the
-            // draw as if ALL of it needed to be taxable income, which both
-            // over-withdrew from the account and, combined with the cash
-            // total below previously using only the taxable portion, caused
-            // real withdrawn cash to vanish from the household's reported
-            // spending money).
-            let nonRegDraw = Math.min(simNonReg, remainingTaxableNeeded2) + eventNonRegDraw;
-            let taxableNonRegGenerated = nonRegDraw * cgRatio;
-            let remainingTaxableNeeded3 = Math.max(0, remainingTaxableNeeded2 - (nonRegDraw - eventNonRegDraw));
-            let ftqDraw = Math.min(simFtq, remainingTaxableNeeded3);

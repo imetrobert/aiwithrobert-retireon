@@ -1,4 +1,54 @@
-[index.html lines 3799-4163; generated piece, edit index.html itself]
+[index.html lines 3758-4118; generated piece, edit index.html itself]
+
+    // ---- Save profile & results ------------------------------------------
+    // The headline figures of the last calculation, kept with the saved
+    // profile so scenarios can be compared in "Manage Saved Profiles".
+    function resultsSummary() {
+        if (!lastFinalRun) return null;
+        const mc = lastAuditMeta && lastAuditMeta.monteCarlo;
+        return {
+            savedAt: new Date().toISOString(),
+            model: lastExportProfile ? lastExportProfile.returnModel : null,
+            depletionAge: lastFinalRun.depletionAge,
+            finalPortfolio: Math.round(lastFinalRun.finalPortfolio || 0),
+            totalTaxesPaid: Math.round(lastFinalRun.totalTaxesPaid || 0),
+            taxAtDeath: Math.round((lastFinalRun.taxAtDeath && lastFinalRun.taxAtDeath.taxAtDeath) || 0),
+            mc: mc ? {
+                trials: mc.trials, successRate: mc.successRate, medianDepletionAge: mc.medianDepletionAge,
+                p10: Math.round(mc.p10Portfolio), p50: Math.round(mc.p50Portfolio), p90: Math.round(mc.p90Portfolio)
+            } : null
+        };
+    }
+    function resultsLine(r) {
+        if (!r) return '';
+        const money = n => '$' + Math.round(n).toLocaleString();
+        if (r.mc) return Math.round(r.mc.successRate * 100) + '% success (' + r.mc.trials + ' trials) · median ending ' + money(r.mc.p50);
+        return (r.depletionAge !== null && r.depletionAge !== undefined ? 'Funds run short at age ' + r.depletionAge : 'Funds last the whole plan') + ' · ending ' + money(r.finalPortfolio);
+    }
+
+    // ---- Save choice: when you are already working in a saved scenario, overwrite it or save a new one ----
+    const CUR_KEY = 'onrp_profile_v1';
+    function savedScenarioLabel() {
+        try {
+            const c = JSON.parse(localStorage.getItem(CUR_KEY) || 'null'), s = c && c.id && getAllProfiles()[c.id];
+            if (s && s.savedExplicitly) return s.name || 'this scenario';
+        } catch (e) { /* treated as not working in a saved scenario */ }
+        return null;
+    }
+    window.saveDetach = function (newName) {
+        document.getElementById('profileName').value = newName;
+        const rb = document.getElementById('resultsProfileName'); if (rb) rb.value = newName;
+        try { localStorage.removeItem(CUR_KEY); } catch (e) { /* ignore */ }
+        if (window.awrResetPlan) window.awrResetPlan();
+    };
+    // Inline dialog (window.confirm is unreliable on iPhone). cb(mode, newName): mode is 'overwrite', 'new' or null (cancel).
+    window.askSaveChoice = function (label, cb, defName) {
+        const old = document.getElementById('saveChoice'); if (old) old.remove();
+        const ov = document.createElement('div');
+        ov.id = 'saveChoice';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;';
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:90vh;overflow:auto;';
         const mk = (tag, text, css) => { const e = document.createElement(tag); e.textContent = text; if (css) e.style.cssText = css; return e; };
         const close = mode => { ov.remove(); cb(mode, mode === 'new' ? nameIn.value.trim() || (label + ' (copy)') : null); };
         card.appendChild(mk('h3', 'Save scenario', 'margin:0 0 8px;'));
@@ -309,58 +359,4 @@
         renamingId = null;
         renderProfileManager();
         showSaveBadge('Name saved!');
-    }
-
-    function loadSpecificProfile(id) {
-        const allProfiles = getAllProfiles();
-        if (allProfiles[id]) {
-            populateForm(allProfiles[id]);
-            localStorage.setItem('onrp_profile_v1', JSON.stringify(allProfiles[id]));
-            showSaveBadge("Loaded profile!");
-            showStep(1);
-        }
-    }
-
-    function deleteSpecificProfile(id) {
-        const allProfiles = getAllProfiles();
-        delete allProfiles[id];
-        putAllProfiles(allProfiles);
-        try { const sm = getSyncMap(); delete sm[id]; localStorage.setItem(SYNC_KEY, JSON.stringify(sm)); } catch (e) { /* ignore */ }
-        try {
-            const cur = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
-            if (cur && cur.id === id) {
-                localStorage.removeItem('onrp_profile_v1');
-                document.getElementById('profileName').value = '';
-            }
-        } catch (e) { localStorage.removeItem('onrp_profile_v1'); }
-        pendingDeleteId = null;
-        renderProfileManager();
-        showSaveBadge('Profile deleted');
-    }
-
-    // ---- Load scenario menu row: greyed out until something is saved on this device or in the cloud
-    function localScenarioCount() { return Object.keys(getAllProfiles()).length; }
-    function refreshLoadItem() {
-        const b = document.getElementById('menuLoad'); if (!b) return;
-        const set = function (ok) {
-            b.disabled = !ok; b.setAttribute('aria-disabled', ok ? 'false' : 'true'); b.style.opacity = ok ? '' : '.45';
-            const sm = b.querySelector('small'); if (sm) sm.textContent = ok ? 'Reopen a scenario you saved' : 'No saved scenarios yet';
-        };
-        if (localScenarioCount() > 0) { set(true); return; }
-        set(false);
-        if (cloudAvailable() && window.awrCloudCount) window.awrCloudCount().then(function (n) { if (n > 0 && localScenarioCount() === 0) set(true); });
-    }
-    // Nothing on this device but something in the cloud: ask for the passphrase first; opening a scenario then saves it here.
-    function openLoadScenario() {
-        closeMenu();
-        if (localScenarioCount() > 0 || !cloudAvailable() || !window.awrCloudRows) { showProfileManager(); return; }
-        window.awrCloudRows().then(function (rows) { if (rows === null) window.awrOpenCloud(); else showProfileManager(); });
-    }
-    function deleteScenarioEverywhere(id) {
-        if (!window.awrDeletePlan) { deleteSpecificProfile(id); return; }
-        window.awrDeletePlan(id).then(function (r) {
-            if (r === 'ok' || r === 'none') { deleteSpecificProfile(id); if (r === 'ok') showSaveBadge('Deleted on this device and in the cloud'); }
-            else if (r === 'locked') showSaveBadge('Unlock your cloud copies, then delete again');
-            else showSaveBadge('Could not reach the cloud. Nothing was deleted');
-        });
     }
