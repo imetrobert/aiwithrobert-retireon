@@ -281,6 +281,10 @@ Each Life event also gets a box **Skip it if that year is a lean year** while th
 
 This is not available in "Me and my spouse" mode.
 
+# Moving around
+
+The **← Back** button at the top, next to Menu, takes you back to the screen you came from (or closes the Menu if it is open). On the results page, **💾 Save scenario** is at both the top and the bottom.
+
 # Life events
 eyebrow: MENU
 side: events.png
