@@ -1,4 +1,25 @@
-[index.html lines 3758-4118; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 3775-4134; generated piece: copy FIND text from here; the change file names index.html]
+
+    function saveProfileProgress() {
+        const profile = getProfileData();
+        let allProfiles = JSON.parse(localStorage.getItem('onrp_profiles_v1') || '{}');
+        // A calculation refreshes the inputs but must not quietly demote a profile
+        // the user saved on purpose back to a "draft".
+        const prev = allProfiles[profile.id];
+        if (prev && prev.savedExplicitly) { profile.savedExplicitly = true; profile.explicitSavedMs = prev.explicitSavedMs; }
+        // A scenario saved on purpose changes only when you save it again: a calculation keeps the edits as a draft
+        // (so a reload does not lose them) but leaves the saved copy, its name and its results as they were.
+        if (prev && prev.savedExplicitly) {
+            profile.dirty = planSig(profile) !== planSig(prev);
+            localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
+            showSaveBadge("Draft auto-saved");
+            return;
+        }
+        localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
+        allProfiles[profile.id] = profile;
+        localStorage.setItem('onrp_profiles_v1', JSON.stringify(allProfiles));
+        showSaveBadge("Draft auto-saved");
+    }
 
     // ---- Save profile & results ------------------------------------------
     // The headline figures of the last calculation, kept with the saved
@@ -338,25 +359,3 @@
         else if (act === 'confirmDelete') deleteSpecificProfile(id);
         else if (act === 'confirmDeleteBoth') deleteScenarioEverywhere(id);
     });
-
-    function renameSpecificProfile(id) {
-        const all = getAllProfiles();
-        if (!all[id]) return;
-        const input = document.getElementById('renameInput');
-        const name = input ? input.value.trim() : '';
-        all[id].name = name;
-        putAllProfiles(all);
-        if (cloudOn()) window.awrSyncPlan(all[id]);
-        // Keep the "currently loaded" copy and the form field in sync.
-        try {
-            const cur = JSON.parse(localStorage.getItem('onrp_profile_v1') || 'null');
-            if (cur && cur.id === id) {
-                cur.name = name;
-                localStorage.setItem('onrp_profile_v1', JSON.stringify(cur));
-                document.getElementById('profileName').value = name;
-            }
-        } catch (e) { /* ignore */ }
-        renamingId = null;
-        renderProfileManager();
-        showSaveBadge('Name saved!');
-    }

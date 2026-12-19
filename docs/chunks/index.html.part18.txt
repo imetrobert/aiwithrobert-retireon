@@ -1,4 +1,13 @@
-[index.html lines 5752-6138; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 5812-6175; generated piece: copy FIND text from here; the change file names index.html]
+                taxPaid: 'Estimated combined federal+Ontario tax', withholdingTax: 'Withholding at source (information only, inside taxPaid)',
+                actualNetTakeHome: 'Net spendable cash that year', reinvested: 'Surplus reinvested', targetSpend: 'Spending target that year, in that year\'s dollars', inflationIndex: 'Price level vs today (1.00 = today)', extraRegWithdrawal: 'Extra RRSP/LIF withdrawal beyond spending needs (estate melt-down), already included in the draw fields above', nonRegYieldIncome: 'Taxable income thrown off by the non-registered account that year', eventTotalThisYear: 'Life-event lump sum that year, in that year\'s dollars', tfsaContribution: 'Money put into the TFSA that year', tfsaSkippedLossYear: 'True if the TFSA contribution was skipped because that year\'s return was zero or negative', tfsaAnnualLimit: 'Estimated new TFSA room that year', tfsaRoomLeft: 'Unused TFSA room after this year\'s contribution', nonRegGainFraction: 'Share of the non-registered balance that was unrealized gain at the start of the year', nonRegCostBase: 'Non-registered cost base (ACB) at year end', eventDetailsThisYear: 'Each event that year: amount in today\'s dollars and in that year\'s dollars'
+            },
+            scheduleRows: '__ROWS__'
+        };
+        let text = JSON.stringify(out, null, 1);
+        text = text.replace('"__ROWS__"', '[\n' + rows.map(r => ' ' + JSON.stringify(r)).join(',\n') + '\n ]');
+        return text;
+    }
 
     function copyAuditExport() {
         const statusEl = document.getElementById('auditExportStatus');
@@ -354,35 +363,3 @@
         const nums = Array.from(card.querySelectorAll('input[type="number"]'));
         const first = nums.find(i => i.value !== '' && parseFloat(i.value) !== 0 && !/age/i.test(i.id)) || nums.find(i => i.value !== '' && parseFloat(i.value) !== 0);
         if (!first) {
-            const ttl = (card.querySelector('.ch-title') || {}).textContent || '';
-            if (/employer pension|Bell pension/i.test(ttl)) { const sel = card.querySelector('select'); return sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text.slice(0, 24) : ''; }
-            return nums.length ? 'Not used' : '';
-        }
-        let s = fmtInputMoney(first.id, first.value);
-        if (s.charAt(0) !== '$') return first.id === 'inflationPct' ? s + '%' : '';
-        const second = nums.find(i => i !== first && /^contrib/i.test(i.id) && parseFloat(i.value) > 0);
-        if (second) s += ' · +' + fmtInputMoney('Amount', second.value) + '/yr';
-        else if (nums.some(i => /^contrib/i.test(i.id))) s += ' · not adding';
-        if (s.charAt(0) === '$' && first.dataset.touched !== '1') s += ' · example';
-        return s;
-    }
-    function refreshCardSummary(card) {
-        const el = card.querySelector(':scope > h4 .ch-sum');
-        if (el) el.textContent = cardSummary(card);
-    }
-    function refreshCollapsibleSummaries() {
-        document.querySelectorAll('.asset-row.collapsible').forEach(refreshCardSummary);
-    }
-    // One plain sentence under each account name: what it is and where to find the number.
-    const ACCT_HELP = [
-            [/^Other income/, "Work, rental or business income you expect while retired. It is taxed like any other income."],
-            [/^📈 Inflation/, "Prices rise over time. These settings keep your spending power the same from year to year."],
-            [/^RRSP/, "Your registered retirement savings. Every dollar you take out counts as taxable income. The balance is on your bank, insurer or investment statement."],
-            [/^TFSA/, "Your tax-free savings. Money taken out is not taxed and does not reduce your government benefits."],
-            [/^Locked-in/, "Pension money moved out of an employer plan, with yearly withdrawal limits. The balance is on your LIRA or LIF statement."],
-            [/^Your employer pension/, "Money from your job: a set monthly payout for life (DB) or a savings pot (DC). The details are on your pension statement."],
-            [/^FTQ/, "A labour-sponsored fund such as the Fonds de solidarité FTQ, usually held inside an RRSP. Taxed as income when you take it out."],
-            [/^Non-registered/, "Savings outside registered accounts. Only the profit (growth, interest and dividends) is taxed."],
-            [/^Set-payout/, "A pension that pays a fixed amount for life, such as a public-sector plan. See your pension statement."],
-            [/^Government pensions/, "Your estimated monthly CPP and OAS at 65. Find them in your My Service Canada account."]
-    ];

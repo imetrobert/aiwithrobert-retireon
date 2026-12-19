@@ -1,4 +1,4 @@
-[index.html lines 3437-3757; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 3471-3774; generated piece: copy FIND text from here; the change file names index.html]
 
     // Run fn with a fixed random stream so the same inputs always give the same result (and different
     // scenarios face the same random markets). Restores the real random source afterwards.
@@ -121,7 +121,11 @@
             savedStep: currentStep,
             balDates: BAL.dates, balFc: BAL.fc, balLog: BAL.log,
             careCostAnnual: Math.max(0, parseFloat(document.getElementById('careCostAnnual').value) || 0),
-            leanOn: (document.getElementById('leanOn') && document.getElementById('leanOn').checked) ? 'on' : 'off', leanPct: leanPctNow() || 10
+            leanOn: (document.getElementById('leanOn') && document.getElementById('leanOn').checked) ? 'on' : 'off', leanPct: leanPctNow() || 10,
+            rrifAlready: (document.getElementById('rrifAlready') && document.getElementById('rrifAlready').checked) ? 'on' : 'off',
+            rrifConvAge: Math.min(71, Math.max(55, parseFloat((document.getElementById('rrifConvAge') || {}).value) || 71)),
+            rrifConvAmt: Math.max(0, parseFloat((document.getElementById('rrifConvAmt') || {}).value) || 0),
+            rrifSpouseAge: (document.getElementById('rrifSpouseAge') && document.getElementById('rrifSpouseAge').checked) ? 'on' : 'off'
         };
     }
 
@@ -298,25 +302,4 @@
             if (prev && now && prev.open && prev.dataset.due === now.dataset.due) now.open = true;
         });
         if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
-    }
-
-    function saveProfileProgress() {
-        const profile = getProfileData();
-        let allProfiles = JSON.parse(localStorage.getItem('onrp_profiles_v1') || '{}');
-        // A calculation refreshes the inputs but must not quietly demote a profile
-        // the user saved on purpose back to a "draft".
-        const prev = allProfiles[profile.id];
-        if (prev && prev.savedExplicitly) { profile.savedExplicitly = true; profile.explicitSavedMs = prev.explicitSavedMs; }
-        // A scenario saved on purpose changes only when you save it again: a calculation keeps the edits as a draft
-        // (so a reload does not lose them) but leaves the saved copy, its name and its results as they were.
-        if (prev && prev.savedExplicitly) {
-            profile.dirty = planSig(profile) !== planSig(prev);
-            localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
-            showSaveBadge("Draft auto-saved");
-            return;
-        }
-        localStorage.setItem('onrp_profile_v1', JSON.stringify(profile));
-        allProfiles[profile.id] = profile;
-        localStorage.setItem('onrp_profiles_v1', JSON.stringify(allProfiles));
-        showSaveBadge("Draft auto-saved");
     }

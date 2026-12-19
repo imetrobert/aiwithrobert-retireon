@@ -1,4 +1,27 @@
-[index.html lines 885-1191; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 886-1180; generated piece: copy FIND text from here; the change file names index.html]
+
+                <div id="rlifUnlockBlock" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:600; margin-bottom:6px;">
+                        <input type="checkbox" id="rlifUnlockEnabled" style="width:auto; margin:0;" onchange="toggleRlifFields()">
+                        Unlock half of my locked-in money (one-time option)
+                    </label>
+                    <span class="note-text">Ontario LIRA holders may move up to 50% of the money going into a LIF (within 60 days of opening it) into an RRSP or RRIF, and federally regulated holders get a similar one-time 50% transfer through a Restricted LIF. That portion is permanently freed from the LIF maximum withdrawal limit (it still follows the standard CRA RRIF minimum once you start drawing on it, same as the rest of your RRSP). The transfer itself is not taxable when it happens and does not use up any personal RRSP contribution room.</span>
+                    <div id="rlifUnlockFields" style="display:none;">
+                        <div class="row">
+                            <div>
+                                <label for="rlifUnlockAge">Age to unlock</label>
+                                <input type="number" id="rlifUnlockAge" value="65" min="55" max="80">
+                                <span class="note-text">The one-time 50% unlock happens when you open the LIF, which this planner allows from age 55. Ages below 55 are raised to 55.</span>
+                            </div>
+                            <div>
+                                <label for="rlifUnlockPct">Share to unlock (max 50%)</label>
+                                <input type="number" id="rlifUnlockPct" value="50" min="0" max="50" step="1">
+                            </div>
+                        </div>
+                        <span class="note-text">Must be at or after your retirement age above (this tool only simulates year-by-year from retirement onward — if you enter an age before that, the transfer is applied at your first retirement year instead). One trade-off worth knowing: LIF/RLIF income always qualifies for the $2,000 pension income tax credit regardless of age, but once unlocked into a regular RRIF it only qualifies once you turn 65 — the schedule below reflects this.</span>
+                    </div>
+                </div>
+            </div>
 
             <div class="asset-row" style="display:none">
                 <h4>FTQ fund (taxed as income)</h4>
@@ -270,39 +293,4 @@
             <div id="flatConfigBox">
                 <label for="returnPost">Yearly return after you retire (%)</label>
                 <input type="number" id="returnPost" value="4.5" step="0.5">
-            </div>
-
-            <div id="mcConfigBox" class="sim-sub-config">
-                <label for="mcAvgReturn">Average yearly return (%)</label>
-                <input type="number" id="mcAvgReturn" value="4.5" step="0.5">
-
-                <div hidden>
-                <label for="mcVolSource">How bumpy the markets are — source</label>
-                <select id="mcVolSource" onchange="applyMcVolSource()">
-                    <option value="manual">A number I enter</option>
-                    <option value="portfolio" id="mcVolPortfolioOpt" disabled>Measured from my portfolio</option>
-                </select>
-                <div id="mcPortfolioBox" style="display:none; margin:6px 0 4px 0; padding:8px 10px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px;">
-                    <label for="mcVolBasis" style="margin-top:0;">Measured over:</label>
-                    <select id="mcVolBasis" onchange="applyMcVolSource()">
-                        <option value="recent">The last 5 years</option>
-                        <option value="long" disabled>The longest history available (up to 10 years)</option>
-                    </select>
-                    <div id="mcPortfolioStatus" style="font-size:12px; color:#334155; margin-top:6px;"></div>
-                    <details id="mcPortfolioYears" style="margin-top:6px;">
-                        <summary style="cursor:pointer; font-size:12px; color:#0369a1;">The year-by-year returns and what stands in for what</summary>
-                        <div id="mcPortfolioYearsBody" style="font-size:12px; margin-top:4px;"></div>
-                    </details>
-                </div>
-                </div>
-
-                <label for="mcVolatility" id="mcVolLabel">How bumpy the markets are (%)</label>
-                <input type="number" id="mcVolatility" value="10.0" step="0.5">
-                <span class="note-text" id="mcVolHint">Typical diversified portfolios swing roughly 8–12% a year; a bond-heavy mix is lower.</span>
-
-                <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-weight:400;">
-                    <input type="checkbox" id="mcRepeatable" style="width:auto; margin:0;"> Same random markets every run
-                </label>
-                <span class="note-text">With this on, the same inputs always give the same Monte Carlo result, and different scenarios face identical random markets — so a change in the result comes from your inputs, not from luck. The single-path table below is stable too.</span>
-                <span class="note-text">Now runs 300 independent random simulations and reports the % that never ran out of money, plus the range of ending portfolio outcomes — instead of showing one random path as if it were a forecast.</span>
             </div>
