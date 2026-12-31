@@ -1,4 +1,26 @@
-[index.html lines 4551-4890; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 4552-4902; generated piece: copy FIND text from here; the change file names index.html]
+
+    function purposeToolbarHtml() {
+        return '<div class="purpose-toolbar">' +
+            '<button type="button" class="secondary" onclick="setAllPurposes(true)">Expand all purposes</button>' +
+            '<button type="button" class="secondary" onclick="setAllPurposes(false)">Collapse</button>' +
+            '<span class="note-text">Tap any withdrawal to see what it is for, or ⊞ beside an age to open that whole year.</span></div>' +
+            '<div class="purpose-key">' +
+            '<span class="pk pk-income"><b>Income</b> — treat as normal retirement income this year</span>' +
+            '<span class="pk pk-event"><b>Event</b> — pays for the named event</span>' +
+            '<span class="pk pk-tax"><b>Tax</b> — extra drawn for the tax bill: set it aside, not spending cash</span>' +
+            '<span class="pk pk-transfer"><b>Transfer</b> — moved, not spent: do it this year (melt-down, → TFSA, surplus)</span></div>';
+    }
+    function togglePurposeCell(td) { td.classList.toggle('expanded'); }
+    function togglePurposeRow(btn, ev) {
+        if (ev) ev.stopPropagation();
+        const tr = btn.closest('tr');
+        const open = !tr.classList.contains('expanded-row');
+        tr.classList.toggle('expanded-row', open);
+        if (!open) tr.querySelectorAll('td.expanded').forEach(td => td.classList.remove('expanded'));
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    // Collapsing always returns to the simple totals, however things were opened.
     function setAllPurposes(open) {
         const t = document.querySelector('#scheduleOutput table');
         if (!t) return;
@@ -328,14 +350,3 @@
                 eventRegisteredNeed = remaining;
                 if (eventNamesThisYear.length) eventLog.push({ age: currentAgeSim, names: eventNamesThisYear, amount: eventTotalThisYear, viaTfsa: eventTfsaDraw, viaNonReg: eventNonRegDraw, viaRegistered: eventRegisteredNeed });
             }
-
-            let taxableNeeded = Math.max(0, annualNetNeedY - totalPublicPens - gisIncY) + eventRegisteredNeed;
-
-            // LIRA/LIF access is jurisdiction-driven. A LIF can only be opened
-            // from the earliest age below (55 for both Ontario and federal
-            // plans), so before that age NO LIRA money is drawn — the
-            // shortfall flows on to non-registered / FTQ / TFSA instead.
-            // Ontario LIFs are capped by the 6% FSRA table; federal LIFs by the OSFI
-            // formula; a "LIF max %" entered by the user overrides either one for
-            // the money it applies to.
-            const LIF_OPEN_AGE = { ontario: 55, federal: 55 };

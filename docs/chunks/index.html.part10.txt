@@ -1,4 +1,37 @@
-[index.html lines 3086-3470; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 3076-3460; generated piece: copy FIND text from here; the change file names index.html]
+    function syncUnlockMin(fromChange) {
+        const u = document.getElementById('rlifUnlockAge'); if (!u) return;
+        const ar = document.getElementById('alreadyRetired');
+        const ra = (ar && ar.checked) ? parseFloat(document.getElementById('currentAge').value) : parseFloat(document.getElementById('targetAge').value);
+        const min = Math.max(55, ra || 0);
+        u.min = min;
+        let note = document.getElementById('rlifUnlockMinNote');
+        if (!note) { note = document.createElement('span'); note.id = 'rlifUnlockMinNote'; note.className = 'note-text'; u.insertAdjacentElement('afterend', note); }
+        const v = parseFloat(u.value);
+        if (v < min) { u.value = min; note.textContent = 'Moved up to ' + min + ': unlocking cannot happen before you retire.'; }
+        else if (fromChange !== true) { note.textContent = ''; }
+        else note.textContent = '';
+    }
+    ['rlifUnlockAge', 'targetAge', 'currentAge', 'alreadyRetired'].forEach(id => document.addEventListener('change', e => { if (e.target && e.target.id === id) syncUnlockMin(true); }));
+    document.addEventListener('DOMContentLoaded', () => setTimeout(syncUnlockMin, 0));
+    function populateFormRaw(p) {
+        setTimeout(markAllTouched, 0); setTimeout(syncUnlockMin, 0);
+        document.getElementById('profileName').value = p.name || '';
+        document.getElementById('calcMode').value = p.calcMode || 'single';
+        document.getElementById('currentAge').value = p.currentAge ?? 55;
+        document.getElementById('targetAge').value = p.targetAge ?? 65;
+        document.getElementById('alreadyRetired').checked = !!p.alreadyRetired;
+        toggleAlreadyRetired();
+        document.getElementById('spouseAge').value = p.spouseAge ?? 55;
+        document.getElementById('spendFrequency').value = p.spendFrequency ?? 'monthly';
+        document.getElementById('spendAmount').value = p.spendAmount ?? 4000;
+        updateSpendFrequencyLabel();
+        expLoad(p);
+        balLoad(p);
+        leanLoad(p);
+        document.getElementById('careCostAnnual').value = p.careCostAnnual > 0 ? p.careCostAnnual : '';
+        oiLoad(p);
+        hsLoad(p);
 
         document.getElementById('currentRrsp').value = p.currentRrsp ?? 250000;
         document.getElementById('contribRrsp').value = p.contribRrsp ?? 5000;
@@ -351,36 +384,3 @@
         warn.push('Past swings are not a promise: this is what these funds have done, not a forecast.');
         h += warn.map(w => '<div style="color:#a16207; margin-top:4px;">⚠ ' + escHtml(w) + '</div>').join('');
         st.innerHTML = h;
-
-        const yrs = ps.calendarYears || [];
-        let t = '';
-        if (yrs.length) {
-            t += '<table style="border-collapse:collapse; width:100%; max-width:300px;">';
-            yrs.forEach(y => {
-                t += '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:2px 6px;">' + y.year + '</td><td style="padding:2px 6px; text-align:right; font-variant-numeric:tabular-nums; color:' +
-                    (y.returnPct < 0 ? '#b91c1c' : '#047857') + ';">' + (y.returnPct >= 0 ? '+' : '') + y.returnPct + '%</td></tr>';
-            });
-            t += '</table>';
-            const ex = [];
-            if (ps.meanAnnualPct != null) ex.push('average ' + (ps.meanAnnualPct >= 0 ? '+' : '') + ps.meanAnnualPct + '%/yr');
-            if (ps.geoAnnualPct != null) ex.push('compound ' + (ps.geoAnnualPct >= 0 ? '+' : '') + ps.geoAnnualPct + '%/yr');
-            if (ps.worst12mPct != null) ex.push('worst 12 months ' + ps.worst12mPct + '%');
-            if (ex.length) t += '<div style="margin-top:4px; color:#475569;">' + ex.join(' · ') + '</div>';
-            t += '<div style="margin-top:4px; color:#64748b;">Full calendar years only, for the funds you hold today. This is the history behind the number, not the return the planner assumes — that is the Base Average Return above.</div>';
-        } else {
-            t = '<span style="color:#64748b;">Not enough full calendar years of history yet.</span>';
-        }
-        // What stands in for what, and what could not be measured at all — nothing about the number is hidden.
-        if ((ps.proxied || []).length) {
-            t += '<div style="margin-top:8px; font-weight:600;">Funds measured through a stand-in ETF</div><table style="border-collapse:collapse; width:100%;">';
-            ps.proxied.forEach(x => {
-                t += '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:2px 6px;">' + escHtml(x.name) + '</td><td style="padding:2px 6px; white-space:nowrap;">→ ' + escHtml(x.proxy) +
-                    (x.sharePct !== null ? '</td><td style="padding:2px 6px; text-align:right;">' + x.sharePct + '%' : '</td><td></td>') + '</td></tr>';
-            });
-            t += '</table>';
-        }
-        if ((ps.unmeasured || []).length) {
-            t += '<div style="margin-top:8px; font-weight:600;">Not measured</div>' + ps.unmeasured.map(u => '<div style="color:#475569;">• ' + escHtml(u) + '</div>').join('');
-        }
-        body.innerHTML = t;
-    }

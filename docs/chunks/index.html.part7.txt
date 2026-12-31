@@ -405,7 +405,7 @@
     </div>
 </main>
 <footer class="app-footer">
-    <p><strong>For planning and education only.</strong> Estimates use 2026 federal and Ontario tax rules and simplified assumptions; they are not financial, tax or legal advice. Confirm important decisions with a qualified professional.</p>
+    <p><strong>For planning and education only.</strong> Estimates use the federal and Ontario tax rules for the 2026 tax year and simplified assumptions; they are not financial, tax or legal advice. Confirm important decisions with a qualified professional.</p>
     <p>Private by design: your numbers stay in this browser. If you sign in and choose to save a plan to your account, it is encrypted on your device first, so only you can read it.</p>
 </footer>
 

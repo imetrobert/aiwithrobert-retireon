@@ -1,4 +1,4 @@
-[index.html lines 6904-7167; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 6927-7190; generated piece: copy FIND text from here; the change file names index.html]
     function renderResultsUi(finalRun, p, taxRules, cppAge, oasAge) {
         const hero = document.getElementById('heroSummary');
         if (!hero) return;

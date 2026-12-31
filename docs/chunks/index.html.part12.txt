@@ -1,4 +1,27 @@
-[index.html lines 3775-4134; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 3775-4124; generated piece: copy FIND text from here; the change file names index.html]
+
+    function balRender() {
+        BAL_ACCTS.forEach(a => {
+            const el = document.getElementById(a.id);
+            if (!el) return;
+            let line = document.getElementById('balDate_' + a.id);
+            if (!line) { line = document.createElement('div'); line.id = 'balDate_' + a.id; line.className = 'bal-date'; line.style.cssText = 'font-size:12px;margin:2px 0 6px;'; el.insertAdjacentElement('afterend', line); }
+            const d = BAL.dates[a.id], v = balVal(a.id);
+            if (!balOn() || (!d && !(v > 0))) { line.textContent = ''; return; }
+            if (!d) { line.style.color = '#64748b'; line.innerHTML = '<span>No update date yet. It is set when you change this figure or import it.</span>'; return; }
+            const days = balDays(d, balIso()), old = days > BAL_STALE_DAYS && v > 0;
+            line.style.color = old ? '#b45309' : '#64748b';
+            line.innerHTML = '<span>Balance updated</span> <span>' + balDateText(d) + '</span>' + (old ? ' <span>(over a year ago, please refresh from your statement)</span>' : '');
+        });
+        document.querySelectorAll('.balBox').forEach(b => {
+            const res = b.id === 'balBoxResults', prev = b.querySelector('details.bal-det');
+            b.innerHTML = balPanelHtml(res ? 'results' : 'step2');
+            // keep the box open if the person opened it, unless the status just changed
+            const now = b.querySelector('details.bal-det');
+            if (prev && now && prev.open && prev.dataset.due === now.dataset.due) now.open = true;
+        });
+        if (window.QCRP_I18N && QCRP_I18N.refresh) QCRP_I18N.refresh();
+    }
 
     function saveProfileProgress() {
         const profile = getProfileData();
@@ -326,36 +349,3 @@
         if (justSavedId) { const jb = document.getElementById('pm-' + justSavedId); if (jb && jb.scrollIntoView) jb.scrollIntoView({ block: 'center' }); }
         if (renamingId) { const el = document.getElementById('renameInput'); if (el) el.focus(); }
     }
-
-    function showProfileManager() {
-        pendingDeleteId = null;
-        renamingId = null;
-        renderProfileManager();
-        showStep(5);
-    }
-
-    // One delegated handler keeps ids out of inline JS strings.
-    document.addEventListener('click', function (e) {
-        const b = e.target.closest && e.target.closest('#profileListContainer button[data-act]');
-        if (!b) return;
-        const id = b.getAttribute('data-id');
-        const act = b.getAttribute('data-act');
-        if (act === 'load') loadSpecificProfile(id);
-        else if (act === 'rename') { renamingId = id; pendingDeleteId = null; renderProfileManager(); }
-        else if (act === 'cancelRename') { renamingId = null; renderProfileManager(); }
-        else if (act === 'saveName') renameSpecificProfile(id);
-        else if (act === 'sync') {
-            const prof = getAllProfiles()[id];
-            if (!prof || !window.awrSyncPlan) return;
-            b.disabled = true;
-            window.awrSyncPlan(prof).then(function (r) {
-                if (r === 'ok') { showSaveBadge('Synced to the cloud'); }
-                else if (r === 'fail') { showSaveBadge('Could not sync. Check your connection and try again'); }
-                renderProfileManager();
-            });
-        }
-        else if (act === 'delete') { pendingDeleteId = id; renamingId = null; renderProfileManager(); }
-        else if (act === 'cancelDelete') { pendingDeleteId = null; renderProfileManager(); }
-        else if (act === 'confirmDelete') deleteSpecificProfile(id);
-        else if (act === 'confirmDeleteBoth') deleteScenarioEverywhere(id);
-    });

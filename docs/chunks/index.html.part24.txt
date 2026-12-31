@@ -1,4 +1,4 @@
-[index.html lines 7442-7683; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 7465-7706; generated piece: copy FIND text from here; the change file names index.html]
     function hhExpPctInput(it) {
         if (!hhIsCouple() && !expShareMode()) return null;
         {   // two linked boxes: what each person pays of this expense always adds up to 100% (alone mode: me and my spouse / others)

@@ -1,4 +1,30 @@
-[index.html lines 2719-3085; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 2716-3075; generated piece: copy FIND text from here; the change file names index.html]
+    function applyFooterTaxYear() {
+        try {
+            const ry = rulesTaxYear(getTaxRules());
+            if (!ry) return;
+            const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+            const ps = document.querySelectorAll('.app-footer p');
+            for (const p of ps) {
+                if (!/tax rules|règles fiscales|tax year|année d’imposition/i.test(p.textContent || '')) continue;
+                p.innerHTML = (fr ? FOOTER_TAX.fr : FOOTER_TAX.en).replace('{YEAR}', String(ry));
+            }
+        } catch (e) { /* the footer never breaks the planner */ }
+    }
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(applyFooterTaxYear, 60); });
+    document.addEventListener('qcrp-lang', function () { setTimeout(applyFooterTaxYear, 30); });
+    // ---- One-tap rules update (2026-12-02). The yearly draft (Dec 12 and Jan 12, scripts/draft_tax_rules.py)
+    // puts the new official rules into this page once Robert merges it. Rules pasted or edited earlier stay in use
+    // on this device, so this button switches back to the built-in rules. Active from Dec 12 to Mar 31, and only
+    // when the built-in rules are newer than the ones in use. No network call: the rules are already in the page.
+    const ONE_TAP_KEY = 'onrp_tax_rules_v1';
+    function rulesUpdateWindow(d) { const m = d.getMonth(); return (m === 11 && d.getDate() >= 12) || m <= 2; }
+    function oneTapRulesState(today) {
+        const def = getDefaultTaxRules(), saved = !!localStorage.getItem(ONE_TAP_KEY), cur = getTaxRules();
+        const newer = saved && String(def.verifiedDate || '') > String(cur.verifiedDate || '');
+        return { saved: saved, newer: newer, inWindow: rulesUpdateWindow(today || new Date()), def: def.verifiedDate, cur: cur.verifiedDate,
+                 active: newer && rulesUpdateWindow(today || new Date()) };
+    }
     function oneTapRulesRender() {
         const box = document.getElementById('oneTapRules');
         if (!box) return;
@@ -333,36 +359,3 @@
     };
 
     // The one-time unlock cannot come before retirement: keep the field at or above the retirement age.
-    function syncUnlockMin(fromChange) {
-        const u = document.getElementById('rlifUnlockAge'); if (!u) return;
-        const ar = document.getElementById('alreadyRetired');
-        const ra = (ar && ar.checked) ? parseFloat(document.getElementById('currentAge').value) : parseFloat(document.getElementById('targetAge').value);
-        const min = Math.max(55, ra || 0);
-        u.min = min;
-        let note = document.getElementById('rlifUnlockMinNote');
-        if (!note) { note = document.createElement('span'); note.id = 'rlifUnlockMinNote'; note.className = 'note-text'; u.insertAdjacentElement('afterend', note); }
-        const v = parseFloat(u.value);
-        if (v < min) { u.value = min; note.textContent = 'Moved up to ' + min + ': unlocking cannot happen before you retire.'; }
-        else if (fromChange !== true) { note.textContent = ''; }
-        else note.textContent = '';
-    }
-    ['rlifUnlockAge', 'targetAge', 'currentAge', 'alreadyRetired'].forEach(id => document.addEventListener('change', e => { if (e.target && e.target.id === id) syncUnlockMin(true); }));
-    document.addEventListener('DOMContentLoaded', () => setTimeout(syncUnlockMin, 0));
-    function populateFormRaw(p) {
-        setTimeout(markAllTouched, 0); setTimeout(syncUnlockMin, 0);
-        document.getElementById('profileName').value = p.name || '';
-        document.getElementById('calcMode').value = p.calcMode || 'single';
-        document.getElementById('currentAge').value = p.currentAge ?? 55;
-        document.getElementById('targetAge').value = p.targetAge ?? 65;
-        document.getElementById('alreadyRetired').checked = !!p.alreadyRetired;
-        toggleAlreadyRetired();
-        document.getElementById('spouseAge').value = p.spouseAge ?? 55;
-        document.getElementById('spendFrequency').value = p.spendFrequency ?? 'monthly';
-        document.getElementById('spendAmount').value = p.spendAmount ?? 4000;
-        updateSpendFrequencyLabel();
-        expLoad(p);
-        balLoad(p);
-        leanLoad(p);
-        document.getElementById('careCostAnnual').value = p.careCostAnnual > 0 ? p.careCostAnnual : '';
-        oiLoad(p);
-        hsLoad(p);

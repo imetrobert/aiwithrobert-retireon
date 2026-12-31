@@ -1,4 +1,11 @@
-[index.html lines 5225-5560; generated piece: copy FIND text from here; the change file names index.html]
+[index.html lines 5241-5583; generated piece: copy FIND text from here; the change file names index.html]
+
+            let actualNetTakeHome = netCashFromTaxableSources + tfsaDraw;
+            let reinvested = 0;
+            if (actualNetTakeHome > combinedTargetThisYear + 0.01) {
+                reinvested = actualNetTakeHome - combinedTargetThisYear;
+                actualNetTakeHome = combinedTargetThisYear;
+            }
 
             totalPortfolioRemaining = simRrsp + simRlifUnlocked + simLira + simNonReg + simFtq + simTfsa;
             // First year spending can't be fully funded (more than 5% short) = the plan has run out.
