@@ -2318,7 +2318,7 @@ details.resultnote:has(#deficitReportBanner:empty):has(#mcReportBanner:empty){di
     </div>
 </main>
 <footer class="app-footer">
-    <p><strong>For planning and education only.</strong> Estimates use 2026 federal and Ontario tax rules and simplified assumptions; they are not financial, tax or legal advice. Confirm important decisions with a qualified professional.</p>
+    <p><strong>For planning and education only.</strong> Estimates use the federal and Ontario tax rules for the 2026 tax year and simplified assumptions; they are not financial, tax or legal advice. Confirm important decisions with a qualified professional.</p>
     <p>Private by design: your numbers stay in this browser. If you sign in and choose to save a plan to your account, it is encrypted on your device first, so only you can read it.</p>
 </footer>
 
@@ -2704,6 +2704,29 @@ The numbers in that example are placeholders from a prior year — replace every
         const m = String((r && r.verifiedDate) || '').match(/(20\d\d)/);
         return m ? +m[1] : null;
     }
+
+    // The footer sentence names the TAX YEAR the rules are for, never the year the taxes are filed in, and never a
+    // number typed by hand (2026-12-30). Robert's rule: anything the public or a customer sees must update its year
+    // on its own. The sentence is built here in both languages with a {YEAR} placeholder, so the French footer is
+    // covered without depending on the translation map (which is keyed on the exact English sentence).
+    var FOOTER_TAX = {
+        en: '<strong>For planning and education only.</strong> Estimates use the federal and Ontario tax rules for the {YEAR} tax year and simplified assumptions; they are not financial, tax or legal advice. Confirm important decisions with a qualified professional.',
+        fr: '<strong>À des fins de planification et d’éducation seulement.</strong> Les estimations utilisent les règles fiscales fédérales et provinciales de l’année d’imposition {YEAR} et des hypothèses simplifiées; elles ne constituent pas un conseil financier, fiscal ou juridique. Confirmez les décisions importantes auprès d’un professionnel qualifié.'
+    };
+    function applyFooterTaxYear() {
+        try {
+            const ry = rulesTaxYear(getTaxRules());
+            if (!ry) return;
+            const fr = (document.documentElement.lang || '').toLowerCase().indexOf('fr') === 0;
+            const ps = document.querySelectorAll('.app-footer p');
+            for (const p of ps) {
+                if (!/tax rules|règles fiscales|tax year|année d’imposition/i.test(p.textContent || '')) continue;
+                p.innerHTML = (fr ? FOOTER_TAX.fr : FOOTER_TAX.en).replace('{YEAR}', String(ry));
+            }
+        } catch (e) { /* the footer never breaks the planner */ }
+    }
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(applyFooterTaxYear, 60); });
+    document.addEventListener('qcrp-lang', function () { setTimeout(applyFooterTaxYear, 30); });
     // ---- One-tap rules update (2026-12-02). The yearly draft (Dec 12 and Jan 12, scripts/draft_tax_rules.py)
     // puts the new official rules into this page once Robert merges it. Rules pasted or edited earlier stay in use
     // on this device, so this button switches back to the built-in rules. Active from Dec 12 to Mar 31, and only
